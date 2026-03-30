@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- S-curve road -->
+  <path d="M90,155 Q90,125 115,110 Q140,95 115,75 Q90,55 90,40" fill="none" stroke="#000000" stroke-width="12" stroke-linecap="round"/>
+  <!-- Arrow at top -->
+  <polygon points="80,48 90,30 100,48" fill="#000000"/>
+</svg>

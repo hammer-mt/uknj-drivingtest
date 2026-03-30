@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FF8800" stroke="#000000" stroke-width="3"/>
+  <!-- Person figure -->
+  <circle cx="100" cy="50" r="10" fill="#000000"/>
+  <line x1="100" y1="60" x2="100" y2="105" stroke="#000000" stroke-width="6" stroke-linecap="round"/>
+  <!-- Right arm holding flag -->
+  <line x1="100" y1="75" x2="130" y2="55" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+  <!-- Flag -->
+  <rect x="125" y="38" width="20" height="18" fill="#000000"/>
+  <!-- Left arm -->
+  <line x1="100" y1="75" x2="75" y2="90" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+  <!-- Legs -->
+  <line x1="100" y1="105" x2="85" y2="140" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+  <line x1="100" y1="105" x2="115" y2="140" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Hill profile -->
+  <path d="M40,145 L100,65 L160,145" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Car on hill -->
+  <rect x="62" y="93" width="25" height="10" rx="3" fill="#000000" transform="rotate(-40,74,98)"/>
+  <!-- Percentage text -->
+  <text x="100" y="165" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="16" fill="#000000">HILL</text>
+</svg>

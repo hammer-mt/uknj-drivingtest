@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- X-shaped crossbuck -->
+  <line x1="15" y1="15" x2="185" y2="185" stroke="#FFFFFF" stroke-width="28"/>
+  <line x1="185" y1="15" x2="15" y2="185" stroke="#FFFFFF" stroke-width="28"/>
+  <line x1="15" y1="15" x2="185" y2="185" stroke="#000000" stroke-width="22"/>
+  <line x1="185" y1="15" x2="15" y2="185" stroke="#000000" stroke-width="22"/>
+  <line x1="15" y1="15" x2="185" y2="185" stroke="#FFFFFF" stroke-width="16"/>
+  <line x1="185" y1="15" x2="15" y2="185" stroke="#FFFFFF" stroke-width="16"/>
+  <!-- Text along the arms -->
+  <text x="58" y="82" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000" transform="rotate(-45,58,82)">RAIL</text>
+  <text x="142" y="82" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000" transform="rotate(45,142,82)">ROAD</text>
+  <text x="58" y="122" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000" transform="rotate(45,58,122)">CROS</text>
+  <text x="142" y="122" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000" transform="rotate(-45,142,122)">SING</text>
+</svg>

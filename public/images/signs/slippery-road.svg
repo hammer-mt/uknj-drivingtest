@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Car body -->
+  <rect x="65" y="70" width="55" height="20" rx="5" fill="#000000"/>
+  <rect x="55" y="85" width="75" height="18" rx="3" fill="#000000"/>
+  <!-- Wheels -->
+  <circle cx="72" cy="105" r="6" fill="#000000"/>
+  <circle cx="115" cy="105" r="6" fill="#000000"/>
+  <!-- Skid marks (S-curve) -->
+  <path d="M70,115 Q60,130 80,135 Q100,140 90,155" fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round"/>
+  <path d="M85,115 Q75,130 95,135 Q115,140 105,155" fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round"/>
+</svg>

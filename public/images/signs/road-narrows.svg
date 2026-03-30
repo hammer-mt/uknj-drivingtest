@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Road narrowing -->
+  <path d="M65,150 L85,55 L92,55 L92,150 Z" fill="#000000"/>
+  <path d="M135,150 L115,55 L108,55 L108,150 Z" fill="#000000"/>
+</svg>

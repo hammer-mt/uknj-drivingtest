@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Road surface -->
+  <rect x="0" y="0" width="200" height="200" fill="#555555"/>
+  <!-- Road edges -->
+  <rect x="10" y="0" width="4" height="200" fill="#FFFFFF"/>
+  <rect x="186" y="0" width="4" height="200" fill="#FFFFFF"/>
+  <!-- Double yellow center lines -->
+  <rect x="96" y="0" width="3" height="200" fill="#FFCC00"/>
+  <rect x="101" y="0" width="3" height="200" fill="#FFCC00"/>
+</svg>

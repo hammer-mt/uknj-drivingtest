@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Interstate shield shape -->
+  <path d="M100,15 L145,15 Q170,15 175,40 L180,65 Q182,80 170,90 L115,180 Q100,195 85,180 L30,90 Q18,80 20,65 L25,40 Q30,15 55,15 Z" fill="#003399" stroke="#FFFFFF" stroke-width="4"/>
+  <!-- Red top band -->
+  <path d="M100,15 L145,15 Q170,15 175,40 L180,65 L20,65 L25,40 Q30,15 55,15 Z" fill="#CC0000"/>
+  <!-- White inner border on blue part -->
+  <path d="M25,68 L175,68 Q178,78 168,87 L115,175 Q100,188 85,175 L32,87 Q22,78 25,68 Z" fill="#003399" stroke="#FFFFFF" stroke-width="2"/>
+  <!-- Route number -->
+  <text x="100" y="135" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="52" fill="#FFFFFF">95</text>
+  <!-- INTERSTATE text -->
+  <text x="100" y="45" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#FFFFFF">INTERSTATE</text>
+</svg>

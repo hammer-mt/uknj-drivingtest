@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Fire hydrant -->
+  <!-- Top bonnet -->
+  <rect x="85" y="30" width="30" height="15" rx="4" fill="#CC0000"/>
+  <rect x="92" y="20" width="16" height="15" rx="3" fill="#CC0000"/>
+  <!-- Top cap -->
+  <rect x="88" y="15" width="24" height="8" rx="2" fill="#CC0000"/>
+  <!-- Main barrel -->
+  <rect x="78" y="45" width="44" height="80" rx="6" fill="#CC0000"/>
+  <!-- Side nozzles -->
+  <rect x="55" y="65" width="28" height="16" rx="4" fill="#CC0000"/>
+  <rect x="117" y="65" width="28" height="16" rx="4" fill="#CC0000"/>
+  <!-- Nozzle caps -->
+  <circle cx="55" cy="73" r="8" fill="#CC0000" stroke="#990000" stroke-width="2"/>
+  <circle cx="145" cy="73" r="8" fill="#CC0000" stroke="#990000" stroke-width="2"/>
+  <!-- Operating nut on top -->
+  <polygon points="100,12 105,18 95,18" fill="#990000"/>
+  <!-- Band details -->
+  <rect x="78" y="85" width="44" height="6" fill="#990000"/>
+  <rect x="78" y="105" width="44" height="6" fill="#990000"/>
+  <!-- Base -->
+  <rect x="70" y="125" width="60" height="15" rx="4" fill="#CC0000"/>
+  <!-- Feet -->
+  <rect x="68" y="135" width="16" height="20" rx="3" fill="#CC0000"/>
+  <rect x="116" y="135" width="16" height="20" rx="3" fill="#CC0000"/>
+  <!-- Ground line -->
+  <line x1="40" y1="155" x2="160" y2="155" stroke="#666666" stroke-width="3"/>
+  <!-- Distance text -->
+  <text x="100" y="180" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="16" fill="#CC0000">10 FEET</text>
+</svg>

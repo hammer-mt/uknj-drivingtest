@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <text x="100" y="70" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="18" fill="#000000">SCHOOL</text>
+  <text x="100" y="92" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="18" fill="#000000">BUS STOP</text>
+  <text x="100" y="114" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="18" fill="#000000">AHEAD</text>
+</svg>

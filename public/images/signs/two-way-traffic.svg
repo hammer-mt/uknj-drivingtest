@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Up arrow -->
+  <polygon points="82,55 82,130 70,130 88,155 106,130 94,130 94,55" fill="#000000"/>
+  <!-- Down arrow -->
+  <polygon points="106,145 106,70 94,70 112,45 130,70 118,70 118,145" fill="#000000"/>
+</svg>

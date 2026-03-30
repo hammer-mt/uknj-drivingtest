@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Small yield sign -->
+  <polygon points="100,50 130,105 70,105" fill="#FFFFFF" stroke="#CC0000" stroke-width="4"/>
+  <!-- Arrow pointing up -->
+  <polygon points="90,155 100,135 110,155" fill="#000000"/>
+  <rect x="96" y="115" width="8" height="25" fill="#000000"/>
+</svg>

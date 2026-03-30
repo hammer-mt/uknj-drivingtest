@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Circle/roundabout symbol -->
+  <circle cx="100" cy="85" r="30" fill="none" stroke="#000000" stroke-width="8"/>
+  <!-- Arrows showing circular direction -->
+  <polygon points="105,53 115,58 108,63" fill="#000000"/>
+  <!-- Road approaching from bottom -->
+  <rect x="93" y="115" width="14" height="40" fill="#000000"/>
+  <!-- Arrow up -->
+  <polygon points="87,120 100,105 113,120" fill="#000000"/>
+</svg>

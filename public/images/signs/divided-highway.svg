@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Road splitting into two -->
+  <rect x="92" y="120" width="16" height="40" fill="#000000"/>
+  <!-- Divider island -->
+  <ellipse cx="100" cy="95" rx="12" ry="18" fill="#000000"/>
+  <!-- Left branch -->
+  <path d="M92,120 L75,65" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+  <!-- Right branch -->
+  <path d="M108,120 L125,65" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round"/>
+  <!-- Arrow up -->
+  <polygon points="90,165 100,150 110,165" fill="#000000"/>
+</svg>

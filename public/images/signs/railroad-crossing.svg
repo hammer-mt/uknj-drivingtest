@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="90" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- X pattern -->
+  <line x1="40" y1="40" x2="160" y2="160" stroke="#000000" stroke-width="12"/>
+  <line x1="160" y1="40" x2="40" y2="160" stroke="#000000" stroke-width="12"/>
+  <!-- R letters -->
+  <text x="65" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="36" fill="#000000">R</text>
+  <text x="135" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="36" fill="#000000">R</text>
+</svg>

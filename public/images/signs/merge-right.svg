@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
+  <!-- Main road line -->
+  <line x1="90" y1="55" x2="90" y2="155" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+  <!-- Merge line from right -->
+  <path d="M135,65 L90,110" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+  <!-- Arrow head on main line -->
+  <polygon points="80,60 90,40 100,60" fill="#000000"/>
+</svg>

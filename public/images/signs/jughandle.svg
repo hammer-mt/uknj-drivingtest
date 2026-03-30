@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect x="10" y="10" width="180" height="180" rx="8" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+  <text x="100" y="35" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000">ALL TURNS</text>
+  <text x="100" y="52" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000">FROM RIGHT</text>
+  <text x="100" y="69" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="14" fill="#000000">LANE</text>
+  <!-- Jughandle arrow pattern -->
+  <!-- Main road horizontal -->
+  <line x1="20" y1="130" x2="180" y2="130" stroke="#000000" stroke-width="4"/>
+  <!-- Jughandle curve going right then looping -->
+  <path d="M130,130 Q160,130 160,110 Q160,85 130,85 L90,85" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round"/>
+  <!-- Arrow at end -->
+  <polygon points="90,76 75,85 90,94" fill="#000000"/>
+  <!-- Cross road vertical -->
+  <line x1="70" y1="80" x2="70" y2="175" stroke="#000000" stroke-width="4"/>
+</svg>
