@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NJ Test for UK Drivers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: an overhead guide sign heads a single working column; questions sit on a regulatory-sign panel. */
+:root{--bg:#eef2ef;--panel:#fff;--ink:#14211b;--muted:#54635b;--line:#cdd7d1;--sign:#00664f;--on-sign:#fff;--accent:#00664f;--yellow:#fdf0c4;--yellow-line:#c99700;--good:#0b7a4b;--good-bg:#dff3e8;--bad:#b3202a;--bad-bg:#fbe4e4;
+--font:"Overpass","Highway Gothic","Arial Narrow",Arial,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121816;--panel:#1b2420;--ink:#e8f0eb;--muted:#9fb0a7;--line:#34423b;--sign:#00664f;--on-sign:#fff;--accent:#4fc59d;--yellow:#3a3110;--yellow-line:#e0b020;--good:#5fd39b;--good-bg:#143626;--bad:#ff8d8d;--bad-bg:#40191c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121816;--panel:#1b2420;--ink:#e8f0eb;--muted:#9fb0a7;--line:#34423b;--sign:#00664f;--on-sign:#fff;--accent:#4fc59d;--yellow:#3a3110;--yellow-line:#e0b020;--good:#5fd39b;--good-bg:#143626;--bad:#ff8d8d;--bad-bg:#40191c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--font)}
+.wrap{max-width:860px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.guide{position:relative;background:var(--sign);color:var(--on-sign);border-radius:12px;padding:20px 24px 16px;margin-top:22px;outline:2px solid var(--on-sign);outline-offset:-7px}
+.guide .tab{position:absolute;right:22px;bottom:calc(100% - 7px);background:var(--sign);color:var(--on-sign);border:2px solid var(--on-sign);border-radius:8px 8px 0 0;border-bottom:0;padding:5px 14px 2px;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.guide b{display:block;font-weight:800;font-size:clamp(25px,5.5vw,38px);line-height:1.1;text-wrap:balance}
+.guide span.sub{display:block;font-size:17px;margin-top:4px}
+#app{display:grid;gap:30px;margin-top:20px}
+#app>*{min-width:0}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+p{margin:0;max-width:65ch}
+a{color:var(--accent)}
+.nav{display:flex;flex-wrap:wrap;gap:4px 22px;border-bottom:1px solid var(--line)}
+.nav a{color:var(--muted);text-decoration:none;font-weight:600;padding:8px 0;border-bottom:3px solid transparent;margin-bottom:-1px}
+.nav a[aria-current]{color:var(--ink);border-color:var(--accent)}
+.sec{font-size:21px;font-weight:700;margin-bottom:14px}
+.plan{display:grid;gap:20px}
+.steps{list-style:none;margin:0;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:center;padding:15px 18px}
+.steps li+li{border-top:1px solid var(--line)}
+.steps h2{font-size:18px;font-weight:700}
+.steps p,.modes p{color:var(--muted);font-size:15.5px;line-height:1.4}
+.mark{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--muted)}
+.now .mark{border-color:var(--accent);color:var(--accent)}
+.done .mark{background:var(--good);border-color:var(--good);color:var(--panel)}
+.est{color:var(--muted);font-size:15px;white-space:nowrap}
+.go,.lock{display:flex;flex-wrap:wrap;gap:12px}
+.btn{font:700 17px/1.2 var(--font);min-height:50px;padding:12px 22px;border-radius:8px;border:2px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn.primary{background:var(--sign);border-color:var(--sign);color:var(--on-sign)}
+.btn:disabled{opacity:.45;cursor:default}
+.link{font:600 15.5px var(--font);background:none;border:0;padding:8px 0;color:var(--muted);text-decoration:underline;cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow-line);outline-offset:2px}
+h1:focus{outline:none}
+.modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}
+.modes b{font-size:32px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.modes h3{font-size:16px;font-weight:700;margin:4px 0}
+.topics{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.topics li{display:grid;grid-template-columns:minmax(0,15em) minmax(40px,1fr) 6.2em;gap:14px;align-items:center;font-size:16px}
+.bar,.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i,.prog i{display:block;height:100%;background:var(--accent)}
+.num{font-variant-numeric:tabular-nums;color:var(--muted)}
+.num em{font-style:normal;color:var(--good);font-weight:600}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600;color:var(--muted)}
+#app>.qhead{margin-bottom:-24px}
+#app>.prog{margin-bottom:-12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,4vw,30px);display:grid;gap:18px}
+.card h1{font-size:clamp(21px,4vw,26px);font-weight:700;line-height:1.25}
+.sign{display:block;width:148px;height:auto;background:#fff;border-radius:8px;padding:8px;box-sizing:content-box}
+.opts{display:grid;gap:10px}
+.opt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;text-align:left;font:600 17px/1.35 var(--font);color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:8px;min-height:54px;padding:11px 14px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt:disabled{cursor:default;opacity:1}
+.key{width:28px;height:28px;border:1.5px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:15px;color:var(--muted)}
+.opt.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.fb{border-radius:8px;padding:14px 16px;display:grid;gap:6px}
+.fb.ok{background:var(--good-bg)}.fb.no{background:var(--bad-bg)}.fb.uk{background:var(--yellow);border:2px solid var(--yellow-line)}
+.fb strong{font-size:18px}
+.src{font-size:14.5px;color:var(--muted)}
+.end h1{font-size:34px;font-weight:800}
+.miss{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.miss li{display:grid;gap:2px;border-top:1px solid var(--line);padding-top:14px}
+.was{color:var(--bad)}.is{color:var(--good);font-weight:600}
+.miss p{color:var(--muted);font-size:15.5px}.miss em{font-style:normal}
+.pg{font-size:30px;font-weight:800}
+.lead{font-size:18px;color:var(--muted);margin-top:6px}
+section>.sec{margin-top:26px}section>.sec:first-child{margin-top:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:16px}
+.mirror th,.mirror td{text-align:left;vertical-align:top;padding:8px 14px 8px 0;border-bottom:1px solid var(--line);font-weight:400}
+.mirror tbody th{font-weight:600}
+.mirror thead th{color:var(--muted);font-weight:600}
+.mirror td:nth-child(2){color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+.tbls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr));gap:26px 30px}
+.tbl h3{font-size:17px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--accent)}
+.tbl dl{margin:0}
+.tbl dl div{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35}
+.tbl dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.plain,.prose ul{margin:0;padding-left:20px;display:grid;gap:8px;max-width:68ch}
+.prose{display:grid;gap:12px}.prose h2{font-size:20px;margin-top:14px}
+@media (max-width:640px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}.steps li{grid-template-columns:34px minmax(0,1fr)}.est{grid-column:2}.topics li{grid-template-columns:minmax(0,1fr) auto}.topics .bar{grid-column:1/-1;grid-row:2}.lock .btn{flex:1;justify-content:center}.go .btn{width:100%;justify-content:center}.mirror td,.mirror th{padding-right:10px;font-size:15px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="guide"><span class="tab">PASS 40 OF 50</span><b>NJ Knowledge Test</b><span class="sub">for drivers who learned in the UK</span></header>
+  <main id="app"></main>
+</div>
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</body></html>
