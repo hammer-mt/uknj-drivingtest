@@ -18,7 +18,7 @@ const SIGNS = new Set(fs.readdirSync(path.join(ROOT, 'public/images/signs')));
 
 export const DIRS = {
   state: 'content/states', qstate: 'content/questions/states', qcore: 'content/questions/core',
-  country: 'content/countries', segment: 'content/segments', overlay: 'content/overlays',
+  qextra: 'content/questions/extra', country: 'content/countries', segment: 'content/segments', overlay: 'content/overlays',
 };
 
 function ajvErrors(v, data) {
@@ -99,7 +99,7 @@ function checkGeneric(kind, slug) {
 export function run(kind, slug) {
   try {
     if (kind === 'state') return checkState(slug);
-    if (kind === 'qstate' || kind === 'qcore') return checkQ(kind, slug);
+    if (kind === 'qstate' || kind === 'qcore' || kind === 'qextra') return checkQ(kind, slug);
     return checkGeneric(kind, slug);
   } catch (e) { return [`${e.name}: ${e.message}`]; }
 }
