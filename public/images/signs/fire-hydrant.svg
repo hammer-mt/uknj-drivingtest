@@ -26,5 +26,4 @@
   <!-- Ground line -->
   <line x1="40" y1="155" x2="160" y2="155" stroke="#666666" stroke-width="3"/>
   <!-- Distance text -->
-  <text x="100" y="180" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="16" fill="#CC0000">10 FEET</text>
 </svg>
