@@ -49,10 +49,13 @@ export function fileStore(dir) {
   };
 }
 
-export async function netlifyStore() {
+// Call once per request: the client copies a short-lived token when it is created. Previews get their own store so that
+// test purchases and test leads never reach production.
+export async function netlifyStore(deployContext = 'production') {
   const { getStore } = await import('@netlify/blobs');
-  // Strong consistency: a buyer lands on the test page milliseconds after the purchase is written.
-  const s = getStore({ name: 'driving-test-guides', consistency: 'strong' });
+  const name = deployContext === 'production' ? 'driving-test-guides' : `driving-test-guides-${deployContext.replace(/[^a-z0-9-]/gi, '-')}`.slice(0, 60);
+  // Strong consistency: a buyer lands on the guide milliseconds after the purchase is written.
+  const s = getStore({ name, consistency: 'strong' });
   return {
     get: (k) => s.get(k, { type: 'json' }),
     set: (k, v) => s.setJSON(k, v),

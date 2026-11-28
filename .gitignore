@@ -6,5 +6,8 @@ node_modules/
 # Paid content lives in git only as content.vault (see scripts/vault.mjs)
 /content/
 /dist/
+/dist.*/
+/content.next/
+/content.vault.tmp
 /.data/
 /.netlify/

@@ -1,11 +1,11 @@
 import { createApp } from '../../server/app.mjs';
 import { netlifyStore } from '../../server/store.mjs';
 
-let store;
 export default async (req, context) => {
-  store ??= await netlifyStore();
+  const ctx = context.deploy?.context || 'production';
+  const store = await netlifyStore(ctx);
   const app = createApp({ store, waitUntil: (p) => context.waitUntil?.(p) });
-  return app(req, { ip: context.ip });
+  return app(req, { ip: context.ip, base: ctx === 'production' ? undefined : new URL(req.url).origin });
 };
 
-export const config = { path: ['/practice/*', '/results/*', '/guide/*', '/test/*', '/api/*', '/account', '/account/', '/restore', '/restore/'] };
+export const config = { path: ['/practice/*', '/results/*', '/guide/*', '/test/*', '/api/*', '/account', '/account/', '/restore', '/restore/', '/email', '/email/'] };

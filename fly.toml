@@ -1,9 +1,10 @@
 app = "uknj-drivingtest"
 primary_region = "ewr"
 
+# fly deploy --build-secret CONTENT_KEY=... --build-arg SITE_URL=https://your-domain
 [build]
 
-# Leads, attempts and purchases are files here. Create it once: fly volumes create data --size 1
+# Leads, attempts and purchases are files here. Back this volume up. Create it once: fly volumes create data --size 1
 [mounts]
   source = "data"
   destination = "/data"
@@ -16,7 +17,7 @@ primary_region = "ewr"
   min_machines_running = 0
 
 [[http_service.checks]]
-  grace_period = "60s"
+  grace_period = "20s"
   interval = "30s"
   method = "GET"
   path = "/api/health"

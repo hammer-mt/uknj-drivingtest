@@ -50,6 +50,7 @@ export function writeContent(dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dtg-')
   w('segments/new-resident-license-transfer.json', segmentFixture('new-resident-license-transfer', 'relocation'));
   w('segments/undocumented-immigrants.json', segmentFixture('undocumented-immigrants', 'immigration'));
   w('segments/cdl-class-a.json', segmentFixture('cdl-class-a', 'cdl'));
+  w('segments/suspended-license.json', segmentFixture('suspended-license', 'reinstatement'));
   w('segments/motorcycle-license.json', segmentFixture('motorcycle-license', 'motorcycle'));
   w('countries/leftland.json', countryFixture());
   w('overlays/testland.json', { state: 'testland', segments: { general: { verdict: 'Everyone in Testland takes ten questions.', intro: 'Intro text for everyone in Testland.', watch: [{ title: 'Watch speed', detail: 'It is 25.', topic: 'speed' }], faqs: [{ q: 'Q', a: 'A' }], questions: many('ogen', 4) } }, traits: { 'left-side-driver': { watch: [{ title: 'Left side', detail: 'Keep right.', topic: 'turns-lanes' }], questions: many('olsd', 3) } } });

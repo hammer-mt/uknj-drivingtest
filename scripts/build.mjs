@@ -4,12 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIST = path.join(ROOT, 'dist');
-if (!process.env.CONTENT_DIR && !fs.existsSync(path.join(ROOT, 'content/states'))) {
-  const { open } = await import('./vault.mjs');
-  console.log(`opened vault: ${open()} files`);
+const FINAL = path.join(ROOT, 'dist');
+const DIST = path.join(ROOT, 'dist.next');
+const { config, configProblems, csp } = await import('../site.config.mjs');
+const problems = configProblems({ serving: process.env.NETLIFY === 'true' });
+if (process.env.CI || process.env.NETLIFY === 'true') if (!config.isProduction) problems.push('SITE_URL is not set');
+if (problems.length) { for (const p of problems) console.error(`config: ${p}`); process.exit(1); }
+
+// Deploys always publish what is in the vault. On a laptop, unsealed edits win and are announced.
+if (!process.env.CONTENT_DIR && fs.existsSync(path.join(ROOT, 'content.vault'))) {
+  const v = await import('./vault.mjs');
+  if (process.env.NETLIFY === 'true' || process.env.CI) console.log(`opened vault: ${v.open({ force: true })} files`);
+  else if (v.stamp()?.vault !== v.vaultHash()) { try { console.log(`opened vault: ${v.open()} files`); } catch (e) { console.warn(`using local content/: ${e.message}`); } }
 }
-const { config } = await import('../site.config.mjs');
 const content = await import('../lib/content.mjs');
 const pages = await import('../lib/pages.mjs');
 const { renderLanding } = await import('../lib/landing.mjs');
@@ -38,6 +45,16 @@ const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const lastmod = (g) => { const s = content.state(g); return s ? s.verification.secondPass || s.verification.researched : null; };
 for (const [g, list] of Object.entries(urls)) write(`/sitemaps/${g}.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list.map((u) => `<url><loc>${xml(config.siteUrl + u)}</loc>${lastmod(g) ? `<lastmod>${lastmod(g)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 write('/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(urls).map((g) => `<sitemap><loc>${config.siteUrl}/sitemaps/${g}.xml</loc></sitemap>`).join('\n')}\n</sitemapindex>\n`);
-write('/robots.txt', `User-agent: *\nDisallow: /api/\nDisallow: /test/\nDisallow: /guide/\nDisallow: /results/\nDisallow: /account\nDisallow: /restore\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
+write('/robots.txt', `User-agent: *\nDisallow: /api/\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
 console.log(`${n} guide pages, ${segSlugs.length} segment hubs, ${(bytes / 1e6).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-if (config.isProduction && config.siteUrl.startsWith('http://localhost')) { console.error('SITE_URL is not set'); process.exit(1); }
+// Netlify serves static files itself, so it needs the same headers the app sends.
+write('/_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: ${csp()}\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+if (!n) { console.error('no pages were built; is there any second-checked content?'); process.exit(1); }
+// Swap the finished site in, so a failed or slow build never takes the running one down.
+const old = `${FINAL}.old`;
+fs.rmSync(old, { recursive: true, force: true });
+if (fs.existsSync(FINAL)) fs.renameSync(FINAL, old);
+fs.renameSync(DIST, FINAL);
+fs.rmSync(old, { recursive: true, force: true });
+const pending = fs.existsSync(path.join(ROOT, 'content/states')) ? fs.readdirSync(path.join(ROOT, 'content/states')).filter((f) => f.endsWith('.json')).length - content.states().length : 0;
+if (pending > 0 && !process.env.CONTENT_DIR) console.log(`${pending} states are not published because their second check has not happened`);

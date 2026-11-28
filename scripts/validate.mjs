@@ -88,7 +88,7 @@ function checkGeneric(kind, slug) {
   const errs = ajvErrors(schema(kind), d);
   if (errs.length) return errs;
   if (Array.isArray(d.questions)) errs.push(...checkQuestions(d.questions, slug));
-  for (const t of d.traits || []) if (!TRAITS.includes(t)) errs.push(`unknown trait "${t}"`);
+  for (const t of Array.isArray(d.traits) ? d.traits : Object.keys(d.traits || {})) if (!TRAITS.includes(t)) errs.push(`unknown trait "${t}"`);
   if (kind === 'overlay') {
     for (const [k, v] of Object.entries(d.segments)) errs.push(...checkQuestions(v.questions, `${slug}/${k}`));
     for (const [k, v] of Object.entries(d.traits || {})) errs.push(...checkQuestions(v.questions, `${slug}/${k}`));

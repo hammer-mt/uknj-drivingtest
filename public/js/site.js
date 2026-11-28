@@ -1,7 +1,7 @@
 /* Progressive touches only. Every page works without this file. */
 (() => {
-  // Bad-email redirect: /page/?e=email#guide
-  if (new URLSearchParams(location.search).get('e') === 'email') { const e = document.getElementById('email-error'); if (e) { e.classList.add('on'); document.getElementById('email')?.setAttribute('aria-invalid', 'true'); } }
+  // The test has been marked, so the saved answers are no longer needed.
+  if (document.body.classList.contains('done')) { try { Object.keys(sessionStorage).filter((k) => k.startsWith('dtf:')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked */ } }
 
   // Home page picker
   const p = document.getElementById('picker');
