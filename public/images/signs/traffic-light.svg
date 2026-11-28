@@ -1,21 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <!-- Post -->
-  <rect x="93" y="165" width="14" height="30" fill="#333333"/>
-  <!-- Housing -->
-  <rect x="65" y="15" width="70" height="155" rx="10" fill="#333333"/>
-  <!-- Back plate rim -->
-  <rect x="68" y="18" width="64" height="149" rx="8" fill="none" stroke="#444444" stroke-width="2"/>
-  <!-- Red light -->
-  <circle cx="100" cy="50" r="20" fill="#CC0000"/>
-  <circle cx="100" cy="50" r="18" fill="none" stroke="#FF3333" stroke-width="1" opacity="0.5"/>
-  <!-- Yellow light -->
-  <circle cx="100" cy="95" r="20" fill="#FFCC00"/>
-  <circle cx="100" cy="95" r="18" fill="none" stroke="#FFE066" stroke-width="1" opacity="0.5"/>
-  <!-- Green light -->
-  <circle cx="100" cy="140" r="20" fill="#009900"/>
-  <circle cx="100" cy="140" r="18" fill="none" stroke="#33CC33" stroke-width="1" opacity="0.5"/>
-  <!-- Visors -->
-  <path d="M78,32 L65,25 L65,35 Z" fill="#333333"/>
-  <path d="M78,77 L65,70 L65,80 Z" fill="#333333"/>
-  <path d="M78,122 L65,115 L65,125 Z" fill="#333333"/>
+  <rect x="65" y="12" width="70" height="158" rx="10" fill="#333333"/>
+  <rect x="93" y="170" width="14" height="26" fill="#333333"/>
+  <circle cx="100" cy="43" r="20" fill="#FF2020"/>
+  <circle cx="100" cy="91" r="20" fill="#4A4526"/>
+  <circle cx="100" cy="139" r="20" fill="#24442C"/>
 </svg>

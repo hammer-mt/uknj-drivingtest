@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <polygon points="100,15 190,185 10,185" fill="#FFFFFF" stroke="#CC0000" stroke-width="10"/>
-  <text x="100" y="145" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="36" fill="#CC0000">YIELD</text>
+  <polygon points="18,24 182,24 100,178" fill="#CC0000" stroke="#CC0000" stroke-width="14" stroke-linejoin="round"/>
+  <polygon points="48,42 152,42 100,139" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>
+  <text x="100" y="68" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="25" fill="#CC0000">YIELD</text>
 </svg>

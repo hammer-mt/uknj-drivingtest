@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="10" y="40" width="180" height="120" rx="8" fill="#006633"/>
-  <rect x="18" y="48" width="164" height="104" rx="4" fill="none" stroke="#FFFFFF" stroke-width="3"/>
-  <text x="100" y="85" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="36" fill="#FFFFFF">EXIT</text>
-  <!-- Arrow pointing right -->
-  <polygon points="140,115 155,105 155,110 175,110 175,120 155,120 155,125" fill="#FFFFFF" transform="rotate(0,155,115)"/>
-  <text x="70" y="125" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#FFFFFF">1 MI</text>
+  <rect x="92" y="20" width="98" height="46" rx="6" fill="#006633" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="141" y="53" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#FFFFFF">EXIT 24</text>
+  <rect x="10" y="62" width="180" height="110" rx="8" fill="#006633" stroke="#FFFFFF" stroke-width="3"/>
+  <text x="100" y="110" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="32" fill="#FFFFFF">River Rd</text>
+  <text x="100" y="154" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="32" fill="#FFFFFF">1 MILE</text>
 </svg>

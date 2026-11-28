@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
-  <!-- Hill profile -->
-  <path d="M40,145 L100,65 L160,145" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Car on hill -->
-  <rect x="62" y="93" width="25" height="10" rx="3" fill="#000000" transform="rotate(-40,74,98)"/>
-  <!-- Percentage text -->
-  <text x="100" y="165" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="16" fill="#000000">HILL</text>
+  <polygon points="100,7 193,100 100,193 7,100" fill="#FFCC00" stroke="#FFCC00" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="100,12 188,100 100,188 12,100" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="50,142 150,142 150,98" fill="#000000"/>
+  <g transform="translate(100,118) rotate(-23.7)">
+  <rect x="-14" y="-46" width="50" height="32" fill="#000000"/>
+  <path d="M-18,-14 L-18,-34 L-30,-34 L-38,-24 L-38,-14 Z" fill="#000000"/>
+  <rect x="-38" y="-15" width="74" height="5" fill="#000000"/>
+  <circle cx="-27" cy="-8" r="6"/><circle cx="12" cy="-8" r="6"/><circle cx="27" cy="-8" r="6"/>
+  </g>
 </svg>

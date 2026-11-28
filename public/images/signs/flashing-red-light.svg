@@ -1,23 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <!-- Post -->
-  <rect x="93" y="165" width="14" height="30" fill="#333333"/>
-  <!-- Housing -->
-  <rect x="65" y="15" width="70" height="155" rx="10" fill="#333333"/>
-  <!-- Red light - emphasized/flashing -->
-  <circle cx="100" cy="50" r="22" fill="#FF0000" opacity="0.3"/>
-  <circle cx="100" cy="50" r="28" fill="#FF0000" opacity="0.15"/>
-  <circle cx="100" cy="50" r="20" fill="#FF0000"/>
-  <!-- Flash lines -->
-  <line x1="60" y1="35" x2="50" y2="28" stroke="#FF0000" stroke-width="3"/>
-  <line x1="60" y1="50" x2="48" y2="50" stroke="#FF0000" stroke-width="3"/>
-  <line x1="60" y1="65" x2="50" y2="72" stroke="#FF0000" stroke-width="3"/>
-  <line x1="140" y1="35" x2="150" y2="28" stroke="#FF0000" stroke-width="3"/>
-  <line x1="140" y1="50" x2="152" y2="50" stroke="#FF0000" stroke-width="3"/>
-  <line x1="140" y1="65" x2="150" y2="72" stroke="#FF0000" stroke-width="3"/>
-  <!-- Yellow light - dim -->
-  <circle cx="100" cy="95" r="20" fill="#444444"/>
-  <!-- Green light - dim -->
-  <circle cx="100" cy="140" r="20" fill="#444444"/>
-  <!-- Label -->
-  <text x="100" y="198" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="12" fill="#CC0000">FLASHING RED</text>
+  <rect x="65" y="6" width="70" height="152" rx="10" fill="#333333"/>
+  <circle cx="100" cy="36" r="27" fill="#FF0000" opacity="0.3"/>
+  <circle cx="100" cy="36" r="20" fill="#FF2020"/>
+  <circle cx="100" cy="84" r="20" fill="#4A4526"/>
+  <circle cx="100" cy="132" r="20" fill="#24442C"/>
+  <g stroke="#CC0000" stroke-width="4"><path d="M58,20 L44,12 M57,36 L40,36 M58,52 L44,60 M142,20 L156,12 M143,36 L160,36 M142,52 L156,60"/></g>
+  <text x="100" y="186" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="20" fill="#CC0000">FLASHING RED</text>
 </svg>

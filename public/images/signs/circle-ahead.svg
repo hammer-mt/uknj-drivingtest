@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
-  <!-- Circle/roundabout symbol -->
-  <circle cx="100" cy="85" r="30" fill="none" stroke="#000000" stroke-width="8"/>
-  <!-- Arrows showing circular direction -->
-  <polygon points="105,53 115,58 108,63" fill="#000000"/>
-  <!-- Road approaching from bottom -->
-  <rect x="93" y="115" width="14" height="40" fill="#000000"/>
-  <!-- Arrow up -->
-  <polygon points="87,120 100,105 113,120" fill="#000000"/>
+  <polygon points="100,7 193,100 100,193 7,100" fill="#FFCC00" stroke="#FFCC00" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="100,12 188,100 100,188 12,100" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M137.6,113.7 A40,40 0 0 0 123.5,67.6" fill="none" stroke="#000000" stroke-width="15"/>
+  <polygon points="104.0,62.2 113.8,82.9 136.5,54.9" fill="#000000"/>
+  <path d="M69.4,125.7 A40,40 0 0 0 116.3,136.5" fill="none" stroke="#000000" stroke-width="15"/>
+  <polygon points="130.7,122.3 107.9,120.5 120.8,154.1" fill="#000000"/>
+  <path d="M93.1,60.6 A40,40 0 0 0 60.2,95.8" fill="none" stroke="#000000" stroke-width="15"/>
+  <polygon points="65.3,115.5 78.3,96.6 42.7,90.9" fill="#000000"/>
 </svg>

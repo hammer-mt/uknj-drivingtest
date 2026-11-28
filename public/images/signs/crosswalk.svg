@@ -1,14 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <!-- Road surface -->
   <rect x="0" y="0" width="200" height="200" fill="#555555"/>
-  <!-- Crosswalk stripes (white bars across road) -->
-  <rect x="30" y="55" width="140" height="10" fill="#FFFFFF"/>
-  <rect x="30" y="73" width="140" height="10" fill="#FFFFFF"/>
-  <rect x="30" y="91" width="140" height="10" fill="#FFFFFF"/>
-  <rect x="30" y="109" width="140" height="10" fill="#FFFFFF"/>
-  <rect x="30" y="127" width="140" height="10" fill="#FFFFFF"/>
-  <rect x="30" y="145" width="140" height="10" fill="#FFFFFF"/>
-  <!-- Road edges -->
-  <rect x="25" y="0" width="4" height="200" fill="#FFFFFF"/>
-  <rect x="171" y="0" width="4" height="200" fill="#FFFFFF"/>
+  <rect x="14" y="0" width="4" height="60" fill="#FFFFFF"/><rect x="14" y="146" width="4" height="54" fill="#FFFFFF"/>
+  <rect x="182" y="0" width="4" height="60" fill="#FFFFFF"/><rect x="182" y="146" width="4" height="54" fill="#FFFFFF"/>
+  <rect x="98" y="0" width="4" height="56" fill="#FFCC00"/><rect x="98" y="150" width="4" height="50" fill="#FFCC00"/>
+  <rect x="24.0" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="47.3" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="70.6" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="93.9" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="117.2" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="140.5" y="66" width="12" height="72" fill="#FFFFFF"/>
+  <rect x="163.8" y="66" width="12" height="72" fill="#FFFFFF"/>
 </svg>

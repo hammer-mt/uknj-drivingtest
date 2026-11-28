@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="10" y="10" width="180" height="180" rx="8" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
-  <circle cx="100" cy="100" r="75" fill="none" stroke="#CC0000" stroke-width="6"/>
-  <!-- U-turn arrow -->
-  <path d="M75,140 L75,80 Q75,55 100,55 Q125,55 125,80 L125,95" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
-  <polygon points="115,95 125,115 135,95" fill="#000000"/>
-  <!-- Red slash -->
-  <line x1="47" y1="153" x2="153" y2="47" stroke="#CC0000" stroke-width="8"/>
+  <rect x="6" y="6" width="188" height="188" rx="8" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+  <path d="M128,148 L128,84 A26,26 0 0 0 76,84 L76,108" fill="none" stroke="#000000" stroke-width="15" />
+  <polygon points="76,146 51,106 101,106" fill="#000000"/>
+  <circle cx="100" cy="100" r="76" fill="none" stroke="#CC0000" stroke-width="14"/>
+  <line x1="47" y1="47" x2="153" y2="153" stroke="#CC0000" stroke-width="14"/>
 </svg>

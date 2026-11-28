@@ -1,13 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
-  <!-- Traffic light housing -->
-  <rect x="78" y="35" width="44" height="110" rx="6" fill="#000000"/>
-  <!-- Red light -->
-  <circle cx="100" cy="60" r="14" fill="#CC0000"/>
-  <!-- Yellow light -->
-  <circle cx="100" cy="90" r="14" fill="#FFCC00" stroke="#000000" stroke-width="1"/>
-  <!-- Green light -->
-  <circle cx="100" cy="120" r="14" fill="#009900"/>
-  <!-- Post -->
-  <rect x="95" y="145" width="10" height="20" fill="#000000"/>
+  <polygon points="100,7 193,100 100,193 7,100" fill="#FFCC00" stroke="#FFCC00" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="100,12 188,100 100,188 12,100" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="80" y="36" width="40" height="128" rx="4" fill="#000000"/>
+  <circle cx="100" cy="58" r="16" fill="#E02020"/><circle cx="100" cy="100" r="16" fill="#FFCC00"/><circle cx="100" cy="142" r="16" fill="#009944"/>
 </svg>

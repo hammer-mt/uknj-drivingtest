@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FF8800" stroke="#000000" stroke-width="3"/>
-  <text x="100" y="80" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#000000">ROAD</text>
-  <text x="100" y="105" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#000000">WORK</text>
-  <text x="100" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#000000">AHEAD</text>
+  <polygon points="100,7 193,100 100,193 7,100" fill="#FF8800" stroke="#FF8800" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="100,12 188,100 100,188 12,100" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+  <text x="100" y="76" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="25" fill="#000000">ROAD</text>
+  <text x="100" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="25" fill="#000000">WORK</text>
+  <text x="100" y="140" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="25" fill="#000000">AHEAD</text>
 </svg>

@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="100" y="0" width="141" height="141" rx="8" transform="rotate(45,100,100)" fill="#FFCC00" stroke="#000000" stroke-width="3"/>
-  <!-- Curve arrow -->
-  <path d="M115,150 L115,100 Q115,65 85,55" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-  <polygon points="85,42 70,55 85,68" fill="#000000"/>
+  <polygon points="100,7 193,100 100,193 7,100" fill="#FFCC00" stroke="#FFCC00" stroke-width="10" stroke-linejoin="round"/>
+  <polygon points="100,12 188,100 100,188 12,100" fill="none" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+  <g transform="translate(200,0) scale(-1,1)">
+  <path d="M82,152 L82,116 Q82,88 106,74" fill="none" stroke="#000000" stroke-width="16" />
+  <polygon points="138,55 117,90 97,55" fill="#000000"/>
+  </g>
 </svg>

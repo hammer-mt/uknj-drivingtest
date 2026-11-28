@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-  <rect x="5" y="55" width="190" height="90" rx="4" fill="#000000"/>
-  <text x="80" y="85" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="22" fill="#FFFFFF">ONE WAY</text>
-  <polygon points="175,100 140,75 140,90 25,90 25,110 140,110 140,125" fill="#FFFFFF"/>
+  <rect x="4" y="56" width="192" height="88" rx="6" fill="#000000"/>
+  <polygon points="20,82 140,82 140,66 184,100 140,134 140,118 20,118" fill="#FFFFFF"/>
+  <text x="84" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold" font-size="23" fill="#000000">ONE WAY</text>
 </svg>
