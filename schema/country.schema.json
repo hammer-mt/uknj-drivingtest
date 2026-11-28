@@ -1,0 +1,543 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "slug",
+  "iso2",
+  "name",
+  "demonym",
+  "plural",
+  "licenceName",
+  "facts",
+  "traits",
+  "intro",
+  "homeTest",
+  "habits",
+  "vocabulary",
+  "paperwork",
+  "myths",
+  "questions",
+  "faqs",
+  "sources"
+ ],
+ "properties": {
+  "slug": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 60
+  },
+  "iso2": {
+   "type": "string",
+   "pattern": "^[A-Z]{2}$"
+  },
+  "name": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 60
+  },
+  "demonym": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 40
+  },
+  "plural": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 60
+  },
+  "licenceName": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 140
+  },
+  "facts": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "side",
+    "speedUnit",
+    "bacGeneral",
+    "bacNovice",
+    "bacNote",
+    "speedUrban",
+    "speedRural",
+    "speedMotorway",
+    "speedNote",
+    "minAge",
+    "turnOnRed",
+    "turnOnRedNote",
+    "roundabouts",
+    "priorityRule",
+    "allWayStop",
+    "schoolBusLaw",
+    "handheldBan",
+    "rearBelt",
+    "transmission",
+    "centerLine",
+    "signFamily",
+    "headlightFlash",
+    "horn",
+    "passingOnRight",
+    "licenceInEnglish",
+    "script",
+    "idpTreaty",
+    "idpNote",
+    "signals"
+   ],
+   "properties": {
+    "side": {
+     "enum": [
+      "left",
+      "right"
+     ]
+    },
+    "speedUnit": {
+     "enum": [
+      "mph",
+      "km/h"
+     ]
+    },
+    "bacGeneral": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "bacNovice": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "bacNote": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "speedUrban": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "speedRural": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "speedMotorway": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "speedNote": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "minAge": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "turnOnRed": {
+     "enum": [
+      "never",
+      "arrow-or-sign-only",
+      "allowed",
+      "unknown"
+     ]
+    },
+    "turnOnRedNote": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "roundabouts": {
+     "enum": [
+      "common",
+      "some",
+      "rare"
+     ]
+    },
+    "priorityRule": {
+     "enum": [
+      "marked-only",
+      "priority-to-right",
+      "priority-to-left",
+      "mixed"
+     ]
+    },
+    "allWayStop": {
+     "enum": [
+      "none",
+      "rare",
+      "common"
+     ]
+    },
+    "schoolBusLaw": {
+     "enum": [
+      "none",
+      "limited",
+      "similar-to-us"
+     ]
+    },
+    "handheldBan": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "rearBelt": {
+     "enum": [
+      "required",
+      "front-only",
+      "weakly-enforced",
+      "unknown"
+     ]
+    },
+    "transmission": {
+     "enum": [
+      "manual",
+      "automatic",
+      "mixed"
+     ]
+    },
+    "centerLine": {
+     "enum": [
+      "white",
+      "yellow",
+      "mixed"
+     ]
+    },
+    "signFamily": {
+     "enum": [
+      "vienna",
+      "mutcd-like",
+      "mixed"
+     ]
+    },
+    "headlightFlash": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "horn": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "passingOnRight": {
+     "enum": [
+      "illegal",
+      "legal",
+      "common-regardless",
+      "n/a-left-side"
+     ]
+    },
+    "licenceInEnglish": {
+     "type": "boolean"
+    },
+    "script": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 60
+    },
+    "idpTreaty": {
+     "enum": [
+      "1949",
+      "1968",
+      "both",
+      "none",
+      "unknown"
+     ]
+    },
+    "idpNote": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 300
+    },
+    "signals": {
+     "type": "array",
+     "minItems": 0,
+     "items": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 250
+     }
+    }
+   }
+  },
+  "traits": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 40
+   }
+  },
+  "intro": {
+   "type": "string",
+   "minLength": 80,
+   "maxLength": 900
+  },
+  "homeTest": {
+   "type": "string",
+   "minLength": 60,
+   "maxLength": 900
+  },
+  "habits": {
+   "type": "array",
+   "minItems": 10,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "habit",
+     "reality",
+     "fix",
+     "topic",
+     "test"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 110
+     },
+     "habit": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     },
+     "reality": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 520
+     },
+     "fix": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     },
+     "topic": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+     },
+     "test": {
+      "enum": [
+       "knowledge",
+       "road",
+       "both",
+       "paperwork"
+      ]
+     }
+    }
+   },
+   "maxItems": 16
+  },
+  "vocabulary": {
+   "type": "array",
+   "minItems": 6,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "home",
+     "us"
+    ],
+    "properties": {
+     "home": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 80
+     },
+     "us": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 160
+     }
+    }
+   },
+   "maxItems": 18
+  },
+  "paperwork": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 420
+   },
+   "maxItems": 9
+  },
+  "myths": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "myth",
+     "fact"
+    ],
+    "properties": {
+     "myth": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 220
+     },
+     "fact": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     }
+    }
+   },
+   "maxItems": 7
+  },
+  "questions": {
+   "type": "array",
+   "minItems": 22,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "topic",
+     "q",
+     "options",
+     "answer",
+     "why",
+     "traits"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "topic": {
+      "type": "string"
+     },
+     "q": {
+      "type": "string",
+      "minLength": 15,
+      "maxLength": 420
+     },
+     "options": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "answer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+     },
+     "why": {
+      "type": "string",
+      "minLength": 30,
+      "maxLength": 600
+     },
+     "traits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "sign": {
+      "type": "string"
+     },
+     "src": {
+      "type": "string"
+     }
+    }
+   },
+   "maxItems": 34
+  },
+  "faqs": {
+   "type": "array",
+   "minItems": 3,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "q",
+     "a"
+    ],
+    "properties": {
+     "q": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 220
+     },
+     "a": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 900
+     }
+    }
+   },
+   "maxItems": 6
+  },
+  "sources": {
+   "type": "object",
+   "minProperties": 3,
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "url",
+     "title",
+     "official",
+     "accessed"
+    ],
+    "properties": {
+     "url": {
+      "type": "string",
+      "format": "uri"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 300
+     },
+     "official": {
+      "type": "boolean"
+     },
+     "accessed": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 20
+     }
+    }
+   }
+  }
+ },
+ "$schema": "http://json-schema.org/draft-07/schema#"
+}

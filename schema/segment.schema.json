@@ -1,0 +1,445 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "slug",
+  "family",
+  "traits",
+  "noun",
+  "plural",
+  "label",
+  "title",
+  "h1",
+  "meta",
+  "keywords",
+  "intro",
+  "whoFor",
+  "notFor",
+  "steps",
+  "mistakes",
+  "studyPlan",
+  "roadTest",
+  "testDay",
+  "paperwork",
+  "myths",
+  "vocabulary",
+  "questions",
+  "faqs",
+  "topicWeights",
+  "sources"
+ ],
+ "properties": {
+  "slug": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 60
+  },
+  "family": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 40
+  },
+  "traits": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 40
+   }
+  },
+  "noun": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 120
+  },
+  "plural": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 120
+  },
+  "label": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 60
+  },
+  "title": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 90
+  },
+  "h1": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 120
+  },
+  "meta": {
+   "type": "string",
+   "minLength": 2,
+   "maxLength": 200
+  },
+  "keywords": {
+   "type": "array",
+   "minItems": 3,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 90
+   },
+   "maxItems": 10
+  },
+  "intro": {
+   "type": "string",
+   "minLength": 80,
+   "maxLength": 1000
+  },
+  "whoFor": {
+   "type": "array",
+   "minItems": 2,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 260
+   },
+   "maxItems": 6
+  },
+  "notFor": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 260
+   },
+   "maxItems": 4
+  },
+  "steps": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "body"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 110
+     },
+     "body": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 700
+     }
+    }
+   },
+   "maxItems": 9
+  },
+  "mistakes": {
+   "type": "array",
+   "minItems": 10,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "habit",
+     "reality",
+     "fix",
+     "topic",
+     "test"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 110
+     },
+     "habit": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     },
+     "reality": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 520
+     },
+     "fix": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     },
+     "topic": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 40
+     },
+     "test": {
+      "enum": [
+       "knowledge",
+       "road",
+       "both",
+       "paperwork"
+      ]
+     }
+    }
+   },
+   "maxItems": 16
+  },
+  "studyPlan": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "when",
+     "what"
+    ],
+    "properties": {
+     "when": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 60
+     },
+     "what": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 400
+     }
+    }
+   },
+   "maxItems": 7
+  },
+  "roadTest": {
+   "type": "array",
+   "minItems": 3,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "title",
+     "body"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 110
+     },
+     "body": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 500
+     }
+    }
+   },
+   "maxItems": 9
+  },
+  "testDay": {
+   "type": "array",
+   "minItems": 5,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 320
+   },
+   "maxItems": 10
+  },
+  "paperwork": {
+   "type": "array",
+   "minItems": 3,
+   "items": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 420
+   },
+   "maxItems": 9
+  },
+  "myths": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "myth",
+     "fact"
+    ],
+    "properties": {
+     "myth": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 220
+     },
+     "fact": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 420
+     }
+    }
+   },
+   "maxItems": 7
+  },
+  "vocabulary": {
+   "type": "array",
+   "minItems": 5,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "term",
+     "meaning"
+    ],
+    "properties": {
+     "term": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 90
+     },
+     "meaning": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 300
+     }
+    }
+   },
+   "maxItems": 18
+  },
+  "questions": {
+   "type": "array",
+   "minItems": 24,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "topic",
+     "q",
+     "options",
+     "answer",
+     "why",
+     "traits"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "topic": {
+      "type": "string"
+     },
+     "q": {
+      "type": "string",
+      "minLength": 15,
+      "maxLength": 420
+     },
+     "options": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "answer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+     },
+     "why": {
+      "type": "string",
+      "minLength": 30,
+      "maxLength": 600
+     },
+     "traits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "sign": {
+      "type": "string"
+     },
+     "src": {
+      "type": "string"
+     }
+    }
+   },
+   "maxItems": 44
+  },
+  "faqs": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "q",
+     "a"
+    ],
+    "properties": {
+     "q": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 220
+     },
+     "a": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 900
+     }
+    }
+   },
+   "maxItems": 7
+  },
+  "topicWeights": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "number",
+    "minimum": 0,
+    "maximum": 10
+   }
+  },
+  "sources": {
+   "type": "object",
+   "minProperties": 3,
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "url",
+     "title",
+     "official",
+     "accessed"
+    ],
+    "properties": {
+     "url": {
+      "type": "string",
+      "format": "uri"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 300
+     },
+     "official": {
+      "type": "boolean"
+     },
+     "accessed": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 20
+     }
+    }
+   }
+  }
+ },
+ "$schema": "http://json-schema.org/draft-07/schema#"
+}

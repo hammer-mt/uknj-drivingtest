@@ -2,3 +2,9 @@ node_modules/
 .DS_Store
 *.log
 .env
+
+# Paid content lives in git only as content.vault (see scripts/vault.mjs)
+/content/
+/dist/
+/.data/
+/.netlify/
