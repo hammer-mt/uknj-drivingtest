@@ -1,24 +1,84 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["bank", "questions"],
-  "properties": {
-    "bank": {"type": "string"},
-    "questions": {"type": "array", "minItems": 1, "items": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "topic", "q", "options", "answer", "why", "traits"],
-      "properties": {
-        "id": {"type": "string", "pattern": "^[a-z0-9-]+$"},
-        "topic": {"type": "string"},
-        "q": {"type": "string", "minLength": 15, "maxLength": 420},
-        "options": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string", "minLength": 1, "maxLength": 200}},
-        "answer": {"type": "integer", "minimum": 0, "maximum": 3},
-        "why": {"type": "string", "minLength": 30, "maxLength": 600},
-        "traits": {"type": "array", "items": {"type": "string"}},
-        "sign": {"type": "string"},
-        "src": {"type": "string"}
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "bank",
+  "questions"
+ ],
+ "properties": {
+  "bank": {
+   "type": "string"
+  },
+  "questions": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "topic",
+     "q",
+     "options",
+     "answer",
+     "why",
+     "traits"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+     },
+     "topic": {
+      "type": "string"
+     },
+     "q": {
+      "type": "string",
+      "minLength": 15,
+      "maxLength": 420
+     },
+     "options": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 4,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
       }
-    }}
+     },
+     "answer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+     },
+     "why": {
+      "type": "string",
+      "minLength": 30,
+      "maxLength": 600
+     },
+     "traits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "sign": {
+      "type": "string"
+     },
+     "src": {
+      "type": "string"
+     },
+     "except": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}$"
+      }
+     }
+    }
+   }
   }
+ }
 }

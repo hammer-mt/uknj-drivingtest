@@ -475,6 +475,13 @@
      },
      "src": {
       "type": "string"
+     },
+     "except": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z]{2}$"
+      }
      }
     }
    },
