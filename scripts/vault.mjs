@@ -1,5 +1,5 @@
 // The repository is public, so paid content is committed only as an encrypted bundle.
-//   node scripts/vault.mjs seal    content/ -> content.vault   (after editing content)
+//   node scripts/vault.mjs seal    content/ -> content.vault   (after editing content; --wip skips half-written files)
 //   node scripts/vault.mjs open    content.vault -> content/   (fresh clone, CI, deploy)
 //   node scripts/vault.mjs keygen  print a new key
 // Key: CONTENT_KEY, 64 hex characters. AES-256-GCM over a gzipped JSON map of path -> text.
@@ -27,9 +27,12 @@ function walk(d, out = []) {
   return out.sort();
 }
 
-export function seal() {
+export function seal({ wip = false } = {}) {
   const map = {};
-  for (const f of walk(DIR)) map[path.relative(DIR, f).split(path.sep).join('/')] = JSON.stringify(JSON.parse(fs.readFileSync(f, 'utf8')));
+  for (const f of walk(DIR)) {
+    try { map[path.relative(DIR, f).split(path.sep).join('/')] = JSON.stringify(JSON.parse(fs.readFileSync(f, 'utf8'))); }
+    catch (e) { if (!wip) throw new Error(`${f}: ${e.message}`); console.warn(`skipped ${f}`); } // --wip: another process may be mid-write
+  }
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', key(), iv);
   c.setAAD(MAGIC);
@@ -60,7 +63,7 @@ export function open({ overwrite = false } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cmd = process.argv[2];
   if (cmd === 'keygen') console.log(crypto.randomBytes(32).toString('hex'));
-  else if (cmd === 'seal') console.log(`sealed ${seal()} files`);
+  else if (cmd === 'seal') console.log(`sealed ${seal({ wip: process.argv.includes('--wip') })} files`);
   else if (cmd === 'open') console.log(`wrote ${open({ overwrite: process.argv.includes('--overwrite') })} files`);
   else { console.error('usage: vault.mjs seal|open|keygen'); process.exit(2); }
 }
