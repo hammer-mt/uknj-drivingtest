@@ -11,6 +11,7 @@
   :root { --ink: #e9eeea; --muted: #a5b0aa; --line: #3a4440; --paper: #161b19; --panel: #1f2623; --tint: #22302a; --warn-bg: #3a3212; --warn-line: #a88c17; --link: #7ed0ae; --focus: #ffcd00; --asphalt: #0e1211; --red: #f08a98; }
 }
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 Overpass, system-ui, sans-serif; }
@@ -114,3 +115,6 @@ details > summary { cursor: pointer; font-weight: 700; color: var(--link); } det
 .stepper .pq:not(.on), .stepper .pq-end { display: none; } .pq-n { color: var(--muted); }
 progress { width: 100%; height: 12px; appearance: none; border: 0; border-radius: 3px; background: var(--line); overflow: hidden; } progress::-webkit-progress-bar { background: var(--line); } progress::-webkit-progress-value { background: var(--green); } progress::-moz-progress-bar { background: var(--green); } progress.low::-webkit-progress-value { background: var(--red); } progress.low::-moz-progress-bar { background: var(--red); }
 .tag.hot { background: var(--yellow); color: #1b1b12; } .watch li.hot { border-width: 2px; } .g-title { font-size: clamp(1.7rem, 4vw, 2.5rem); margin-top: 18px; } .score h1 { font-size: 1.5rem; margin: 12px 0 6px; } .score p { margin: 0; }
+.res { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "a b" "c b"; gap: 24px 40px; align-items: start; margin-top: 18px; } .res-a { grid-area: a; } .res-b { grid-area: b; position: sticky; top: 76px; } .res-c { grid-area: c; } .res-a section { margin: 24px 0 0; }
+@media (max-width: 900px) { .res { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "b" "c"; } .res-b { position: static; } }
+@media (max-width: 560px) { .barrow { grid-template-columns: minmax(0, 1fr) 40px; gap: 2px 12px; } .barrow > :first-child { grid-column: 1 / -1; } }

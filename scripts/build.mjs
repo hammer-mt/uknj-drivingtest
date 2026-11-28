@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
-if (!fs.existsSync(path.join(ROOT, 'content/states'))) {
+if (!process.env.CONTENT_DIR && !fs.existsSync(path.join(ROOT, 'content/states'))) {
   const { open } = await import('./vault.mjs');
   console.log(`opened vault: ${open()} files`);
 }

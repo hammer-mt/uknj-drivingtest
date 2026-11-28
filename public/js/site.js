@@ -9,7 +9,8 @@
     const st = p.elements.state; const who = p.elements.segment; const msg = document.getElementById('picker-msg');
     p.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      if (!st.value || !who.value) return;
+      if (!st.value) return;
+      if (!who.value || who.value === 'general') { location.href = `/${st.value}/`; return; }
       const skip = (who.selectedOptions[0].dataset.not || '').split(' ');
       if (skip.includes(st.value)) { msg.textContent = `${st.selectedOptions[0].text} does not offer that. Here is every ${st.selectedOptions[0].text} guide instead.`; setTimeout(() => { location.href = `/${st.value}/`; }, 1600); return; }
       location.href = `/${st.value}/${who.value}/`;
