@@ -64,7 +64,7 @@
   function untime() { saved.untimed = true; saved.end = null; time.textContent = ''; off?.remove(); clearInterval(timer); keep(); }
   if (saved.marked) {
     const box = el('div', 'timeup'); box.setAttribute('role', 'status'); box.append(el('p', '', 'You have finished this test.'));
-    const row = el('div', 'cta-row'); row.append(btn('See my results', 'yellow', () => { location.href = '/results/pending/'; }), btn('Start again', 'ghost', restart)); box.append(row); form.prepend(box);
+    const row = el('div', 'cta-row'); row.append(btn('See my results', 'yellow', () => { location.href = `/results/pending/${saved.k ? `?k=${saved.k}` : ''}`; }), btn('Start again', 'ghost', restart)); box.append(row); form.prepend(box);
   } else if (mins && !saved.untimed) {
     off = btn('Turn off the clock', 'ghost', untime); bar.append(off);
     if (saved.end) { tick(); timer = setInterval(tick, 1000); } else show(mins * 60);

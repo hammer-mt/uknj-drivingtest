@@ -47,6 +47,8 @@ export function getCheckout(id) {
   if (!SESSION_ID.test(id)) throw new Error('bad session id');
   return call('GET', `/v1/checkout/sessions/${id}?expand[]=payment_intent`);
 }
+// So that a checkout nobody should use any more cannot be paid by mistake. Failure is harmless: it may have ended by itself.
+export const expireCheckout = (id) => call('POST', `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`).catch(() => null);
 // A bank debit that bounced leaves the session "complete" but its payment intent waiting for another method.
 export const paymentFailed = (s) => s?.payment_status === 'unpaid' && typeof s.payment_intent === 'object' && ['requires_payment_method', 'canceled'].includes(s.payment_intent?.status);
 // Asks Stripe what is true now, so the order in which refund events arrive does not matter.

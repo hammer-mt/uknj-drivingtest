@@ -11,6 +11,7 @@
     "dev": "node scripts/build.mjs && node server/node.mjs",
     "validate": "node scripts/validate.mjs all",
     "check": "node scripts/check-dist.mjs",
+    "changes": "node scripts/changes.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "devDependencies": {

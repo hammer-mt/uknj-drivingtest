@@ -11,7 +11,7 @@ import { renderPracticePage, renderGatePage, renderResultsPage } from '../lib/pr
 import { optionalNote } from '../lib/landing.mjs';
 import { renderTestPage, renderAccountPage, renderRestorePage, renderMessagePage, renderEmailPage } from '../lib/appviews.mjs';
 import { sign, verify, parseCookies, cookie, DAY, hashEmail, normalizeEmail, validEmail } from './session.mjs';
-import { stripeReady, knownKey, acceptsTestRows, createCheckout, getCheckout, paymentFailed, isFullyRefunded, verifyWebhook, SESSION_ID } from './stripe.mjs';
+import { stripeReady, knownKey, acceptsTestRows, createCheckout, getCheckout, expireCheckout, paymentFailed, isFullyRefunded, verifyWebhook, SESSION_ID } from './stripe.mjs';
 import { emailReady, sendEmail } from './email.mjs';
 
 const PRIVATE = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
@@ -111,7 +111,7 @@ async function recordPurchase(store, s) {
   if (h) for (const k of await store.list(`buyer/${h}/`)) { const other = await store.get(`purchase/${k.split('/').pop()}`); if (other && other.id !== s.id && other.state === state && other.segment === segment && await live(store, other) && (!duplicateOf || !other.duplicateOf)) duplicateOf = other.id; }
   const row = { id: s.id, state, segment, email, attempts: s.metadata?.attempt ? [s.metadata.attempt] : [], amount: s.amount_total ?? null, currency: s.currency ?? null, livemode: s.livemode === true, duplicateOf, paymentIntent: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null, createdAt: new Date().toISOString() };
   const a = row.attempts.length ? await store.get(`attempt/${row.attempts[0]}`) : null;
-  if (a) await store.set(`pa/${s.id}/${stamp()}`, a); // kept with the purchase, because unbought attempts are cleared in time
+  if (a) await store.set(`pa/${s.id}/${String(Date.parse(a.at)).padStart(13, '0')}-${a.id}`, a); // kept with the purchase, because unbought attempts are cleared in time
   await store.set(key, row);
   return { row, created: true };
 }
@@ -142,33 +142,39 @@ const checkoutList = (cookies) => verify('c', cookies.dtc)?.s || [];
 const checkoutCookie = (list) => (list.length ? cookie('dtc', sign('c', { s: list.slice(0, 8) }, 8 * DAY), 8 * DAY) : cookie('dtc', '', 0));
 
 // A per-address brake on mail, kept in the store so it holds across instances: one a minute, six a day. The slot is claimed before
-// sending, so a burst sends one. A failed send gives it back.
+// sending, so a burst sends one. A failed send gives it back. The day comes first in the key, so that yesterday's can be swept in one go.
 const today = () => new Date().toISOString().slice(0, 10);
 async function claimMail(store, kind, h) {
-  const day = today(); const root = `mail/${kind}/${h}/`; const keys = await store.list(root);
-  await Promise.all(keys.filter((k) => !k.startsWith(`${root}${day}`)).map((k) => store.del(k)));
-  if (keys.filter((k) => k.startsWith(`${root}${day}`)).length >= 6) return null;
-  const minute = Math.floor(Date.now() / 60_000); const k = `${root}${day}/${minute}`;
-  if (keys.includes(`${root}${day}/${minute - 1}`)) return null;
+  const root = `mail/${today()}/${kind}/${h}/`; const keys = await store.list(root);
+  const minute = Math.floor(Date.now() / 60_000); const k = `${root}${minute}`;
+  if (keys.length >= 6 || keys.includes(`${root}${minute - 1}`)) return null;
   return await store.add(k, {}) ? { release: () => store.del(k) } : null;
 }
 // Results mail is a copy of what is on screen, so it has a daily ceiling that leaves room for purchase and restore links.
 async function claimResultsQuota(store) {
-  const day = today(); const keys = await store.list('mailday/');
-  await Promise.all(keys.filter((k) => !k.startsWith(`mailday/${day}/`)).slice(0, 500).map((k) => store.del(k)));
-  if (keys.filter((k) => k.startsWith(`mailday/${day}/`)).length >= config.resultsMailsPerDay) return false;
-  await store.set(`mailday/${day}/${crypto.randomUUID()}`, {});
-  return true;
+  const root = `mailday/${today()}/`;
+  if ((await store.list(root)).length >= config.resultsMailsPerDay) return null;
+  const k = `${root}${crypto.randomUUID()}`; await store.set(k, {});
+  return { release: () => store.del(k) };
 }
 // Attempt ids begin with the day they were made, so old ones can be cleared without opening them.
 const dayNumber = () => Math.floor(Date.now() / 86_400_000);
 const attemptId = () => dayNumber().toString(16).padStart(8, '0') + crypto.randomUUID().slice(8);
 const KEEP_ATTEMPTS = 200; // days; longer than the cookie (180) and the emailed link (90) that can open them
+// Once a day: what the privacy notice says is deleted, is deleted.
 async function sweep(store) {
   if (!(await store.add(`sweep/${today()}`, {}))) return;
-  for (const k of await store.list('sweep/')) if (k !== `sweep/${today()}`) await store.del(k);
+  for (const p of ['sweep/', 'mail/', 'mailday/']) for (const k of await store.list(p)) if (!k.startsWith(`${p}${today()}`)) await store.del(k);
   const oldest = dayNumber() - KEEP_ATTEMPTS;
   for (const k of await store.list('attempt/')) { const d = parseInt(k.slice(8, 16), 16); if (Number.isFinite(d) && d < oldest) await store.del(k); }
+  // Of an old lead only the address and its choice are kept.
+  for (const k of await store.list('lead/')) {
+    const [, h, id] = k.split('/'); const ms = Number(id.slice(0, 13));
+    if (!(ms > 0) || ms / 86_400_000 >= oldest) continue;
+    const l = await store.get(k); const was = await store.get(`lead/${h}/old`);
+    if (l) await store.set(`lead/${h}/old`, { email: l.email, test: null, score: null, total: null, pass: null, asked: Boolean(l.asked || was?.asked), at: [l.at, was?.at].filter(Boolean).sort()[0].slice(0, 7) });
+    await store.del(k);
+  }
 }
 const stamp = () => `${String(Date.now()).padStart(13, '0')}-${crypto.randomUUID()}`;
 const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
@@ -180,13 +186,20 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
     const a = { id, state: page.state.slug, segment: page.segment.slug, at: isPrivateTopic(page) ? `${now.slice(0, 10)}T00:00:00.000Z` : now, kind: 'free', ...g };
     return { a, created: await store.add(`attempt/${id}`, a) };
   }
-  // Put an attempt under the buyer's purchase so the guide is the same on every device.
-  const attach = (buy, a) => store.set(`pa/${buy.id}/${stamp()}`, a);
+  // Put an attempt under the buyer's purchase so the guide is the same on every device. The key is the attempt's own, so doing it twice
+  // changes nothing. The purchase already says which page this is about, so the real time is kept here.
+  const attach = (buy, a, at = a.at) => store.set(`pa/${buy.id}/${String(Date.parse(at)).padStart(13, '0')}-${a.id}`, { ...a, at });
+  // Everything this browser has taken on the pages these purchases cover.
+  async function attachMine(rows, cookies) {
+    if (!rows.length) return;
+    for (const id of myAttempts(cookies)) { const a = await store.get(`attempt/${id}`); const buy = a && rows.find((r) => r.state === a.state && r.segment === a.segment); if (buy) await attach(buy, a); }
+  }
   async function pageAttempts(page, rows, cookies) {
     const keys = (await Promise.all(rows.map((r) => store.list(`pa/${r.id}/`)))).flat().sort((a, b) => a.split('/').pop().localeCompare(b.split('/').pop())).slice(-80);
     const ids = [...new Set([...[...myAttempts(cookies)].reverse(), ...rows.flatMap((r) => r.attempts || [])])]; // oldest first, for attempts that share a date
     const all = (await Promise.all([...ids.map((id) => store.get(`attempt/${id}`)), ...keys.map((k) => store.get(k))])).filter(Boolean);
-    const seen = new Set(); return all.filter((a) => !seen.has(a.id) && seen.add(a.id));
+    const by = new Map(); for (const a of all) { by.delete(a.id); by.set(a.id, a); } // the purchase's copy, which has the real time, wins and keeps its place
+    return [...by.values()];
   }
 
   return async function handle(req, meta = {}) {
@@ -202,6 +215,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
       const answers = {}; const qs = form.questions.filter((q, i) => { const c = entry.r[i]; if (/[0-3]/.test(c)) answers[q.id] = Number(c); return c !== 'x'; });
       return { id: entry.i, page, g: grade(qs, answers, form.exam) };
     };
+    const tidy = () => waitUntil(sweep(store).catch((e) => log.error('sweep failed', e.message)));
     const limited = (name, n) => (allow(name, ip, n, TEN) ? null : message('Too many requests', 'Please wait a few minutes and try again. Nothing you entered has been lost; use your browser’s Back button.', 429));
     try {
       // ---- free practice test: public, no answers in the page ------------------------------
@@ -228,7 +242,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
           const qs = buildPool(page).questions.filter((q) => Object.hasOwn(given, q.id) && Array.isArray(given[q.id]) && given[q.id][1] === q.h);
           if (!qs.length || qs.length > 200) return json({ error: 'bad_request' }, 400);
           const g = grade(qs, Object.fromEntries(qs.map((q) => [q.id, given[q.id][0]])), examSpec(page));
-          await attach(buy, { id: crypto.randomUUID(), state: page.state.slug, segment: page.segment.slug, kind: 'full', at: new Date().toISOString(), ...g });
+          await attach(buy, { id: attemptId(), state: page.state.slug, segment: page.segment.slug, kind: 'full', at: new Date().toISOString(), ...g });
           return json({ ok: true, score: g.score, total: g.total, pass: g.pass, sections: g.sections || null });
         }
 
@@ -244,7 +258,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         const reader = verify('r', cookies.dtr); const others = pendingTests(cookies).filter((x) => !(x.s === page.state.slug && x.g === page.segment.slug));
         if ((reader && allow('reader', reader.n || 'old', 60, DAY * 1000)) || buy) {
           const { a } = await saveAttempt(page, g);
-          if (buy) await attach(buy, a);
+          if (buy) await attach(buy, a, new Date().toISOString());
           return redirect(`/results/${a.id}/`, [attemptCookie(cookies, { taken: [a.id] }), pendingCookie(others)]);
         }
         // Until an email is given the attempt lives only in this browser, so drive-by posts store nothing.
@@ -271,10 +285,11 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         if (!validEmail(body?.email)) return redirect(`/results/pending/?k=${all[0].id}&e=email`);
         const email = normalizeEmail(body.email); const h = hashEmail(email); const asked = body.marketing === 'on';
         // One email opens every test waiting in this browser. Each is saved once, however often the form is sent.
-        const fresh = [];
+        const fresh = []; const owned = await ownedPurchases(store, cookies);
         for (const t of all) {
           const { a, created } = await saveAttempt(t.page, t.g, t.id);
           if (!created) continue;
+          const buy = forPage(owned, t.page)[0]; if (buy) await attach(buy, a, new Date().toISOString());
           fresh.push({ ...t, a });
           // Which test goes with an email is not kept for immigration, health, disability or driving-record pages: no state, no score, no day.
           if (isPrivateTopic(t.page)) await store.set(`lead/${h}/private`, { email, test: '(private)', score: null, total: null, pass: null, asked, at: today().slice(0, 7) });
@@ -283,16 +298,18 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         if (fresh.length) waitUntil((async () => {
           const { page, g, a } = fresh[0]; const secret = isPrivateTopic(page);
           const stopped = (await store.get(`consent/${h}`))?.status === 'stopped';
-          const slot = emailReady() && !stopped && await claimMail(store, 'results', h);
-          if (slot && await claimResultsQuota(store)) {
+          const link = (x) => `${base}/results/${x.id}/?t=${sign('a', { id: x.id }, (secret ? 7 : 90) * DAY)}`;
+          const others = fresh.slice(1).filter((x) => isPrivateTopic(x.page) === secret);
+          const slot = emailReady() && !stopped && await claimMail(store, 'results', h); const quota = slot && await claimResultsQuota(store);
+          if (quota) {
             try {
-              await sendEmail({ to: email, subject: secret ? 'Your practice test results' : `Your results: ${page.testName}`, text: `${secret ? '' : `You scored ${g.score} of ${g.total}. You needed ${g.need}${g.sections ? ' overall and a minimum in each part' : ''}.\n\n`}See every question you missed${secret ? ' (this link works for 7 days)' : ''}:\n${base}/results/${a.id}/?t=${sign('a', { id: a.id }, (secret ? 7 : 90) * DAY)}\n${asked ? `\nYou asked for study tips. Confirm here, or ignore this and we will not send any:\n${base}/email?t=${sign('e', { h, e: email }, 30 * DAY)}\n` : ''}\nDid not take this test? Someone typed your address by mistake. You can ignore this.\nNo more results emails or tips from us: ${base}/email?t=${sign('e', { h, e: email }, 400 * DAY)}\n` });
-            } catch (e) { await slot.release(); throw e; }
+              await sendEmail({ to: email, subject: secret ? 'Your practice test results' : `Your results: ${page.testName}`, text: `${secret ? '' : `You scored ${g.score} of ${g.total}. You needed ${g.need}${g.sections ? ' overall and a minimum in each part' : ''}.\n\n`}See every question you missed${secret ? ' (this link works for 7 days)' : ''}:\n${link(a)}\n${others.map((x) => `\n${secret ? 'Another test you took' : x.page.testName}:\n${link(x.a)}\n`).join('')}${asked ? `\nYou asked for study tips. Confirm here, or ignore this and we will not send any:\n${base}/email?t=${sign('e', { h, e: email }, 30 * DAY)}\n` : ''}\nDid not take this test? Someone typed your address by mistake. You can ignore this.\nNo more results emails or tips from us: ${base}/email?t=${sign('e', { h, e: email }, 400 * DAY)}\n` });
+            } catch (e) { await slot.release(); await quota.release(); throw e; }
           }
           // With no way to confirm by email, pass the request on and say it is unconfirmed.
           if (asked && !emailReady()) await forwardLead({ email, confirmed: false });
-          await sweep(store);
         })().catch((e) => log.error('unlock follow-up failed', e.message)));
+        tidy();
         return redirect(`/results/${all[0].id}/`, [readerCookie(cookies), attemptCookie(cookies, { taken: all.map((t) => t.id) }), pendingCookie([])]);
       }
 
@@ -320,7 +337,8 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
       if (path === '/api/mine' && method === 'POST') {
         if (!sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
         const brake = limited('mine', 20); if (brake) return brake;
-        const id = String((await readBody(req))?.id || ''); const { v } = seenAttempts(cookies); const attempt = v.includes(id) ? await store.get(`attempt/${id}`) : null;
+        const id = String((await readBody(req))?.id || ''); const { a: taken, v } = seenAttempts(cookies);
+        if (taken.includes(id)) return redirect(`/results/${id}/`); const attempt = v.includes(id) ? await store.get(`attempt/${id}`) : null;
         if (!attempt) return message('Results not found', 'Open the link in your results email again.', 404);
         const buy = (await ownedPurchases(store, cookies)).find((r) => r.state === attempt.state && r.segment === attempt.segment);
         if (buy) await attach(buy, attempt);
@@ -384,7 +402,8 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         const prior = open.find((x) => x.k === pageKey);
         if (prior) {
           const s = await getCheckout(prior.i).catch(() => null);
-          if (s?.status === 'open' && s.url) return redirect(s.url);
+          if (s?.status === 'open' && s.url && (s.amount_subtotal ?? config.priceCents) === config.priceCents && (s.currency ?? config.currency) === config.currency) return redirect(s.url);
+          if (s?.status === 'open') await expireCheckout(prior.i); // the price has changed since
           if (s?.status === 'complete') {
             // Finished earlier: hand over the guide, or say the bank is still working on it. After a refund or a bounced debit, start afresh.
             const row = await store.get(`purchase/${prior.i}`); const over = row ? !(await live(store, row)) : paymentFailed(s) || await store.get(`failed/${prior.i}`);
@@ -420,7 +439,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         if (!(await live(store, row))) return await refundedTwin(store, [row]) ? redirect('/restore?dup=1', forget) : message('This purchase was refunded', 'Access ended when the refund was made.', 410, back, forget);
         waitUntil(sendPurchaseEmail(store, row, base).catch((e) => log.error('purchase email failed', e.message)));
         // Bring along every test this browser has taken on this page.
-        if (page) for (const aid of myAttempts(cookies)) { const a = await store.get(`attempt/${aid}`); if (a && a.state === row.state && a.segment === row.segment) await attach(row, a); }
+        await attachMine([row], cookies); tidy();
         return redirect(`/guide/${row.state}/${row.segment}/?welcome=1`, [buyerCookie(cookies, { ids: [row.id] }), checkoutCookie(open.filter((x) => x.i !== id))]);
       }
 
@@ -468,20 +487,31 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
       if (path === '/api/restore/claim' && method === 'GET') {
         const t = verify('m', url.searchParams.get('token'));
         if (!t || !(await store.list(`buyer/${t.h}/`)).length) return redirect('/restore?bad=1');
-        return redirect('/account', [buyerCookie(cookies, { hashes: [t.h] })]);
+        const set = buyerCookie(cookies, { hashes: [t.h] });
+        // This device's own tests join the purchases it has just opened.
+        await attachMine(await ownedPurchases(store, { dtb: set.slice(4, set.indexOf(';')) }), cookies); tidy();
+        return redirect('/account', [set]);
       }
 
       // ---- owner tools ----------------------------------------------------------------------
-      m = path.match(/^\/api\/admin\/(leads\.csv|purchases\.csv|claim)$/);
-      if (m && method === 'GET') {
+      m = path.match(/^\/api\/admin\/(leads\.csv|purchases\.csv|claim|forget)$/);
+      if (m && (m[1] === 'forget' ? method === 'POST' : method === 'GET')) {
         const given = Buffer.from((req.headers.get('authorization') || '').replace(/^Bearer /, '')); const want = Buffer.from(config.adminToken);
         if (want.length < 16 || given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json({ error: 'unauthorized' }, 401);
         if (m[1] === 'claim') { const e = url.searchParams.get('email'); if (!validEmail(e)) return json({ error: 'email required' }, 400); const h = hashEmail(e); const n = (await store.list(`buyer/${h}/`)).length; return json({ purchases: n, link: n ? claimLink(base, h, 1440) : null }); }
+        if (m[1] === 'forget') {
+          // Someone asked to be deleted. A "stopped" choice stays, without the address, so that a mistyped one is not mailed again. Purchases
+          // stay for the accounts; the reply says how many there are.
+          const e = url.searchParams.get('email'); if (!validEmail(e)) return json({ error: 'email required' }, 400); const h = hashEmail(e); let n = 0;
+          for (const k of [...await store.list(`lead/${h}/`), ...(await store.list('mail/')).filter((x) => x.includes(`/${h}/`))]) { await store.del(k); n++; }
+          const c = await store.get(`consent/${h}`); if (c) { n++; if (c.status === 'stopped') await store.set(`consent/${h}`, { status: 'stopped', at: c.at }); else await store.del(`consent/${h}`); }
+          return json({ deleted: n, purchasesKept: (await store.list(`buyer/${h}/`)).length });
+        }
         const load = async (prefix) => { const keys = await store.list(prefix); const out = []; for (let i = 0; i < keys.length; i += 50) out.push(...(await Promise.all(keys.slice(i, i + 50).map((k) => store.get(k)))).filter(Boolean)); return out; };
         let cols; let rows;
         if (m[1] === 'leads.csv') {
           const consent = new Map((await load('consent/')).map((c) => [c.email, c.status])); const by = new Map();
-          for (const l of await load('lead/')) { const x = by.get(l.email) || { email: l.email, firstSeen: l.at, lastSeen: l.at, asked: false, tests: [] }; x.firstSeen = l.at < x.firstSeen ? l.at : x.firstSeen; x.lastSeen = l.at > x.lastSeen ? l.at : x.lastSeen; x.asked ||= l.asked; x.tests.push(l.score == null ? l.test : `${l.test}:${l.score}/${l.total}`); by.set(l.email, x); }
+          for (const l of await load('lead/')) { const x = by.get(l.email) || { email: l.email, firstSeen: l.at, lastSeen: l.at, asked: false, tests: [] }; x.firstSeen = l.at < x.firstSeen ? l.at : x.firstSeen; x.lastSeen = l.at > x.lastSeen ? l.at : x.lastSeen; x.asked ||= l.asked; if (l.test) x.tests.push(l.score == null ? l.test : `${l.test}:${l.score}/${l.total}`); by.set(l.email, x); }
           cols = ['email', 'marketing', 'firstSeen', 'lastSeen', 'tests']; rows = [...by.values()].map((x) => ({ ...x, marketing: consent.get(x.email) || (x.asked ? 'asked, not confirmed' : 'no'), tests: x.tests.join(' ') }));
         } else {
           cols = ['id', 'email', 'state', 'segment', 'active', 'livemode', 'duplicateOf', 'amount', 'currency', 'createdAt']; rows = [];

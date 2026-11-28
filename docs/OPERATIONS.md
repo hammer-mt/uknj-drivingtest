@@ -35,6 +35,7 @@ Visitors on another host (`<site>.netlify.app`, `<app>.fly.dev`, a `www` variant
     curl -H "Authorization: Bearer $ADMIN_TOKEN" https://SITE/api/admin/leads.csv
     curl -H "Authorization: Bearer $ADMIN_TOKEN" https://SITE/api/admin/purchases.csv
     curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://SITE/api/admin/claim?email=buyer@example.com"   # a link that opens their guides
+    curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "https://SITE/api/admin/forget?email=reader@example.com" # deletes what is kept about an address; purchases stay for your accounts
 
 `purchases.csv` marks likely double payments in `duplicateOf`. Refund the marked one in Stripe. The device that made it is then asked to open the first purchase by email. Use the claim link above if email is not set up.
 
@@ -44,6 +45,7 @@ The repository is public, so `content/` is git-ignored and only `content.vault` 
 
     CONTENT_KEY=... node scripts/vault.mjs open     # unpack (--force sets unsealed work aside in content.bak-<time>)
     npm run validate                                 # schemas, answer keys, sources
+    npm run changes                                  # announced rule changes, soonest first
     node scripts/overlays.mjs check <state> <file>   # every number must be in the state dossier
     CONTENT_KEY=... node scripts/vault.mjs seal      # repack, then commit content.vault
 
@@ -63,7 +65,7 @@ Rules change. Re-run the second pass on a state (docs/authoring/state-questions.
 
 - Launch in stages (`PUBLISH_STATES`). About 11,500 new pages appearing at once can look like scaled content to Google.
 - Spot-check the states whose official sites could not be read in full: Illinois, West Virginia, Alabama, Arkansas, Maine, Kentucky, Indiana, Colorado. Each dossier lists its open points in `unverified`.
-- Laws with known effective dates ahead: North Carolina (2026-12-01), California, Indiana and Arkansas (2027-01-01). Each is in the dossier's `changes`.
+- `npm run changes` lists every announced rule change by date. About 29 states have one between December 2026 and March 2027 (among them North Carolina on 2026-12-01, Pennsylvania on 2026-12-21, and California, Virginia, Washington, Tennessee, Indiana, Arkansas and Colorado on or about 2027-01-01). Re-check a state when its date passes.
 
 - Have a lawyer read `/privacy/` and `/terms/`. They describe what the code does; they are not legal advice. UK and EU readers are covered by GDPR.
 - Buy a guide with a live card, refund it, and check that access ends.

@@ -22,23 +22,23 @@ const unsafe = (k) => k.split('/').map((s) => decodeURIComponent(s)).join('/');
 export function fileStore(dir) {
   const root = path.resolve(dir);
   const file = (k) => path.join(root, safe(k) + '.json');
+  async function draft(f, v, again = true) {
+    const tmp = `${f}.${crypto.randomUUID()}.tmp`;
+    await fs.mkdir(path.dirname(f), { recursive: true });
+    try { await fs.writeFile(tmp, JSON.stringify(v)); } catch (e) { if (e.code === 'ENOENT' && again) return draft(f, v, false); throw e; } // the folder was emptied and removed just now
+    return tmp;
+  }
   return {
     async get(k) {
       try { return JSON.parse(await fs.readFile(file(k), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
     },
     async set(k, v) {
-      const f = file(k);
-      await fs.mkdir(path.dirname(f), { recursive: true });
-      const tmp = `${f}.${crypto.randomUUID()}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(v));
+      const f = file(k); const tmp = await draft(f, v);
       await fs.rename(tmp, f);
     },
     async add(k, v) {
-      const f = file(k);
-      await fs.mkdir(path.dirname(f), { recursive: true });
       // Written whole under a private name, then linked into place: the link fails if someone else got there first.
-      const tmp = `${f}.${crypto.randomUUID()}.tmp`;
-      await fs.writeFile(tmp, JSON.stringify(v));
+      const f = file(k); const tmp = await draft(f, v);
       try { await fs.link(tmp, f); return true; }
       catch (e) {
         if (e.code === 'EEXIST') return false;
@@ -46,7 +46,11 @@ export function fileStore(dir) {
         try { await fs.writeFile(f, JSON.stringify(v), { flag: 'wx' }); return true; } catch (x) { if (x.code === 'EEXIST') return false; throw x; }
       } finally { await fs.rm(tmp, { force: true }); }
     },
-    async del(k) { await fs.rm(file(k), { force: true }); },
+    async del(k) {
+      const f = file(k); await fs.rm(f, { force: true });
+      // Folder names can hold a scrambled address, so empty ones go too.
+      for (let d = path.dirname(f); d !== root && d.startsWith(root); d = path.dirname(d)) { try { await fs.rmdir(d); } catch { break; } }
+    },
     async list(prefix) {
       const out = [];
       async function walk(d, rel) {
