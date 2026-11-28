@@ -10,7 +10,7 @@
     "start": "node server/node.mjs",
     "dev": "node scripts/build.mjs && node server/node.mjs",
     "validate": "node scripts/validate.mjs all",
-    "test": "node --test test/"
+    "test": "node --test \"test/**/*.test.mjs\""
   },
   "devDependencies": {
     "@fontsource-variable/overpass": "^5.3.0",
