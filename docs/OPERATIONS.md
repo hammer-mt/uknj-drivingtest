@@ -35,7 +35,7 @@ Visitors on another host (`<site>.netlify.app`, `<app>.fly.dev`, a `www` variant
     curl -H "Authorization: Bearer $ADMIN_TOKEN" https://SITE/api/admin/leads.csv
     curl -H "Authorization: Bearer $ADMIN_TOKEN" https://SITE/api/admin/purchases.csv
     curl -H "Authorization: Bearer $ADMIN_TOKEN" "https://SITE/api/admin/claim?email=buyer@example.com"   # a link that opens their guides
-    curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "https://SITE/api/admin/forget?email=reader@example.com" # deletes what is kept about an address; purchases stay for your accounts
+    curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "https://SITE/api/admin/forget?email=reader@example.com" # deletes what is kept about an address and tells LEADS_WEBHOOK_URL; purchases stay for your accounts
 
 `purchases.csv` marks likely double payments in `duplicateOf`. Refund the marked one in Stripe. The device that made it is then asked to open the first purchase by email. Use the claim link above if email is not set up.
 
@@ -51,6 +51,8 @@ The repository is public, so `content/` is git-ignored and only `content.vault` 
 
 Each dossier has a `decisions` block: what the site may show as waived, published or official. See docs/authoring/decisions.md, and review it whenever the rules it rests on change.
 
+Two people: if `seal` or `open` says the vault has newer work, take theirs (`git checkout --theirs content.vault` in a merge), run `open --force` (your edits are set aside in `content.bak-<time>`), make your edits again, and seal.
+
 A state is published only once `verification.secondPass` is set. `PREVIEW_UNCHECKED=true npm run dev` shows the rest.
 Rules change. Re-run the second pass on a state (docs/authoring/state-questions.md) at least twice a year, and set `secondPass` to the new date.
 
@@ -65,7 +67,7 @@ Rules change. Re-run the second pass on a state (docs/authoring/state-questions.
 
 - Launch in stages (`PUBLISH_STATES`). About 11,500 new pages appearing at once can look like scaled content to Google.
 - Spot-check the states whose official sites could not be read in full: Illinois, West Virginia, Alabama, Arkansas, Maine, Kentucky, Indiana, Colorado. Each dossier lists its open points in `unverified`.
-- `npm run changes` lists every announced rule change by date. About 29 states have one between December 2026 and March 2027 (among them North Carolina on 2026-12-01, Pennsylvania on 2026-12-21, and California, Virginia, Washington, Tennessee, Indiana, Arkansas and Colorado on or about 2027-01-01). Re-check a state when its date passes.
+- `npm run changes` lists every announced rule change by date, and at the top those that have come into force since the state was last checked (re-check, then set `verification.secondPass`). About 29 states have one between December 2026 and March 2027 (among them North Carolina on 2026-12-01, Pennsylvania on 2026-12-21, and California, Virginia, Washington, Tennessee, Indiana, Arkansas and Colorado on or about 2027-01-01).
 
 - Have a lawyer read `/privacy/` and `/terms/`. They describe what the code does; they are not legal advice. UK and EU readers are covered by GDPR.
 - Buy a guide with a live card, refund it, and check that access ends.

@@ -22,9 +22,12 @@ function key() {
   if (!/^[0-9a-f]{64}$/i.test(k)) throw new Error('CONTENT_KEY must be 64 hex characters');
   return Buffer.from(k, 'hex');
 }
+// Never content: what operating systems drop (thrown away) and what editors and people keep beside it (carried over when content/ is replaced).
+const OS_JUNK = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini)$/i;
+const NOT_CONTENT = /^\.|^(Thumbs\.db|desktop\.ini)$|~$|\.(swp|swo|tmp|orig|bak)$/i;
 function walk(d, out = []) {
   if (!fs.existsSync(d)) return out;
-  for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, out); else if (e.name.endsWith('.json')) out.push(p); }
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (NOT_CONTENT.test(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p, out); else if (e.name.endsWith('.json')) out.push(p); }
   return out.sort();
 }
 const rel = (f) => path.relative(DIR, f).split(path.sep).join('/');
@@ -43,20 +46,19 @@ export function readVault() {
 }
 // Hashed entry by entry: one big string of everything would need as much memory again.
 const digest = (map) => { const h = crypto.createHash('sha256'); for (const k of Object.keys(map).sort()) { h.update(k); h.update('\0'); h.update(String(map[k])); h.update('\0'); } return h.digest('hex'); };
-// How stamps were made before; a checkout opened then is still recognised as untouched.
-const oldDigest = (map) => sha(JSON.stringify(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1))));
 export const vaultHash = () => sha(fs.readFileSync(FILE));
 export function stamp() { try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')); } catch { return null; } }
-// Anything in content/ that the vault did not put there: new files, files of other kinds, and JSON that does not parse.
-function strays(known) {
-  const JUNK = /^\.(?!vault$)|^(Thumbs\.db|desktop\.ini)$|~$|\.(swp|tmp|orig)$/i; // left by the Mac Finder, Windows and editors
-  const out = []; (function go(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (JUNK.test(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) go(p); else if (p !== STAMP && !known.has(rel(p))) out.push(rel(p)); } })(DIR);
-  return out;
+// Files in content/ that the vault did not put there (stray), and personal files that are not content at all (aside).
+function others(known) {
+  const stray = []; const aside = [];
+  (function go(d, mine) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (p === STAMP || OS_JUNK.test(e.name)) continue; const own = mine || NOT_CONTENT.test(e.name); if (e.isDirectory()) go(p, own); else if (own) aside.push(rel(p)); else if (!known.has(rel(p))) stray.push(rel(p)); } })(DIR, false);
+  return { stray, aside };
 }
 export function localMap() { const m = {}; for (const f of walk(DIR)) { try { m[rel(f)] = canon(fs.readFileSync(f, 'utf8')); } catch { m[rel(f)] = null; } } return m; }
 
 export function seal({ wip = false, allowDelete = false, overNewer = false } = {}) {
-  if (fs.existsSync(FILE) && stamp()?.vault && stamp().vault !== vaultHash() && !overNewer) throw new Error('content.vault has changed since content/ was opened from it, so sealing would undo someone’s newer work. Run "open --force" (your edits are set aside in content.bak-<time>), make them again, then seal. --over-newer seals anyway.');
+  // content/ must have come from the vault it replaces, or someone else's sealed work would be undone without a word.
+  if (fs.existsSync(FILE) && stamp()?.vault !== vaultHash() && !overNewer && digest(localMap()) !== digest(readVault().map)) throw new Error('content/ was not opened from this content.vault, so sealing could undo newer work in it. Run "open --force" (your edits are set aside in content.bak-<time>), make them again, then seal. --over-newer seals anyway.');
   const old = fs.existsSync(FILE) ? readVault().map : {}; const map = {};
   for (const [k, v] of Object.entries(localMap())) {
     if (v != null) map[k] = v;
@@ -68,23 +70,24 @@ export function seal({ wip = false, allowDelete = false, overNewer = false } = {
   const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key(), iv); c.setAAD(MAGIC);
   const body = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(map)), { level: 9 })), c.final()]);
   const tmp = `${FILE}.tmp`; fs.writeFileSync(tmp, Buffer.concat([MAGIC, iv, c.getAuthTag(), body])); fs.renameSync(tmp, FILE);
-  fs.writeFileSync(STAMP, JSON.stringify({ vault: vaultHash(), content: digest(map), files: Object.keys(map) }));
+  fs.writeFileSync(STAMP, JSON.stringify({ by: 'seal', vault: vaultHash(), content: digest(map), files: Object.keys(map) }));
   return Object.keys(map).length;
 }
 
-// Unpacks beside content/ and swaps it in whole. Work that was never sealed stops it, or with force is moved aside, never deleted.
+// Unpacks beside content/ and swaps it in whole. Work that this vault does not hold stops it, or with force is moved aside, never deleted.
+// Only content/ that is exactly as an earlier "open" left it may be replaced without asking.
 export function open({ force = false } = {}) {
   const { map, hash } = readVault(); const st = stamp(); const here = fs.existsSync(DIR);
-  let edited = false; let why = '';
+  let edited = false; let why = ''; let aside = [];
   if (here) {
-    const local = localMap(); const broken = Object.keys(local).filter((k) => local[k] == null);
-    const stray = strays(new Set([...Object.keys(map), ...Object.keys(local).filter((k) => st?.files?.includes(k))]));
-    const now = broken.length ? null : digest(local); const untouched = now && (now === st?.content || now === digest(map) || oldDigest(local) === st?.content);
-    edited = broken.length > 0 || stray.length > 0 || (!untouched && Object.keys(local).length > 0);
-    const other = stray.filter((f) => !f.endsWith('.json'));
-    why = other.length === stray.length && stray.length && untouched ? `content/ holds files that do not belong there (${other.slice(0, 3).join(', ')}). Move them out, or pass --force to set them aside.`
-      : st?.vault && st.vault !== hash ? 'content/ has changes, and content.vault has newer ones. Pass --force: yours are set aside in content.bak-<time> so that you can make them again on top.'
-        : 'content/ has changes that are not in the vault. Seal them, or pass --force to set them aside.';
+    const local = localMap(); const broken = Object.keys(local).some((k) => local[k] == null);
+    const o = others(new Set([...Object.keys(map), ...Object.keys(local).filter((k) => st?.files?.includes(k))])); aside = o.aside;
+    const now = broken ? null : digest(local); const clean = now && (now === digest(map) || (st?.by === 'open' && now === st.content) || !Object.keys(local).length);
+    edited = o.stray.length > 0 || !clean;
+    const other = o.stray.filter((f) => !f.endsWith('.json'));
+    why = clean && other.length === o.stray.length ? `content/ holds files that do not belong there (${other.slice(0, 3).join(', ')}). Move them out, or pass --force to set them aside.`
+      : st?.vault === hash ? 'content/ has changes that are not in the vault. Seal them, or pass --force to set them aside.'
+        : 'content/ has changes, and content.vault has newer ones. Pass --force: yours are set aside in content.bak-<time> so that you can make them again on top.';
   }
   if (edited && !force) throw new Error(why);
   const next = `${DIR}.next`; fs.rmSync(next, { recursive: true, force: true });
@@ -94,7 +97,8 @@ export function open({ force = false } = {}) {
     if (!f.startsWith(next + path.sep)) throw new Error(`unsafe path ${k}`);
     fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(JSON.parse(map[k]), null, 1) + '\n'); map[k] = null;
   }
-  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ vault: hash, content: sum, files }));
+  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ by: 'open', vault: hash, content: sum, files }));
+  for (const k of aside) { const to = path.join(next, k); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(DIR, k), to); }
   if (edited) { const bak = `${DIR}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`; fs.renameSync(DIR, bak); console.warn(`your unsealed content/ is in ${path.basename(bak)}`); }
   else fs.rmSync(DIR, { recursive: true, force: true });
   fs.renameSync(next, DIR);

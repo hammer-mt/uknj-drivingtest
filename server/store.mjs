@@ -22,11 +22,11 @@ const unsafe = (k) => k.split('/').map((s) => decodeURIComponent(s)).join('/');
 export function fileStore(dir) {
   const root = path.resolve(dir);
   const file = (k) => path.join(root, safe(k) + '.json');
-  async function draft(f, v, again = true) {
+  async function draft(f, v, tries = 8) {
     const tmp = `${f}.${crypto.randomUUID()}.tmp`;
-    await fs.mkdir(path.dirname(f), { recursive: true });
-    try { await fs.writeFile(tmp, JSON.stringify(v)); } catch (e) { if (e.code === 'ENOENT' && again) return draft(f, v, false); throw e; } // the folder was emptied and removed just now
-    return tmp;
+    // del() may be removing the emptied folder at this moment, so making it and writing into it are retried together.
+    try { await fs.mkdir(path.dirname(f), { recursive: true }); await fs.writeFile(tmp, JSON.stringify(v)); return tmp; }
+    catch (e) { if (tries > 1 && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return draft(f, v, tries - 1); throw e; }
   }
   return {
     async get(k) {
