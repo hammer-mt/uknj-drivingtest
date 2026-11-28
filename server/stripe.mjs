@@ -3,8 +3,10 @@ import crypto from 'node:crypto';
 import { config } from '../site.config.mjs';
 
 // Without the webhook secret, refunds and abandoned redirects would go unnoticed, so production refuses to sell.
-export const stripeReady = () => Boolean(config.stripeKey) && (!config.isProduction || Boolean(config.stripeWebhookSecret));
-export const isLiveKey = () => /^(sk|rk)_live_/.test(config.stripeKey);
+export const stripeReady = () => Boolean(config.stripeKey) && (!config.isProduction || (Boolean(config.stripeWebhookSecret) && knownKey()));
+export const knownKey = () => /^(sk|rk)_(live|test)_/.test(config.stripeKey);
+// Purchases made with a test key count only while a test key is in use. Real ones always count, even with no key at all.
+export const acceptsTestRows = () => /^(sk|rk)_test_/.test(config.stripeKey);
 
 function form(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -43,7 +45,16 @@ export function createCheckout({ name, description, state, segment, attempt, suc
 export const SESSION_ID = /^cs_[A-Za-z0-9_]{6,200}$/;
 export function getCheckout(id) {
   if (!SESSION_ID.test(id)) throw new Error('bad session id');
-  return call('GET', `/v1/checkout/sessions/${id}`);
+  return call('GET', `/v1/checkout/sessions/${id}?expand[]=payment_intent`);
+}
+// A bank debit that bounced leaves the session "complete" but its payment intent waiting for another method.
+export const paymentFailed = (s) => s?.payment_status === 'unpaid' && typeof s.payment_intent === 'object' && ['requires_payment_method', 'canceled'].includes(s.payment_intent?.status);
+// Asks Stripe what is true now, so the order in which refund events arrive does not matter.
+export async function isFullyRefunded(pi) {
+  const id = encodeURIComponent(pi);
+  const [intent, refunds] = await Promise.all([call('GET', `/v1/payment_intents/${id}`), call('GET', `/v1/refunds?payment_intent=${id}&limit=100`)]);
+  const back = (refunds.data || []).filter((r) => r.status !== 'failed' && r.status !== 'canceled').reduce((t, r) => t + r.amount, 0);
+  return intent.amount_received > 0 && back >= intent.amount_received;
 }
 // https://docs.stripe.com/webhooks#verify-manually
 export function verifyWebhook(rawBody, header, secret = config.stripeWebhookSecret, toleranceSeconds = 300) {

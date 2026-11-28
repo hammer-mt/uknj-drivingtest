@@ -68,6 +68,15 @@ function checkState(slug) {
   for (const q of [...d.quirks, ...d.commonFails]) for (const t of q.traits) if (!TRAITS.includes(t)) errs.push(`unknown trait "${t}"`);
   if (Object.values(d.sources).filter((s) => s.official).length < 5) errs.push('needs at least 5 official sources');
   if (d.knowledgeTest.passCorrect > d.knowledgeTest.questions) errs.push('passCorrect > questions');
+  const dec = d.decisions;
+  if (!dec) errs.push('needs a decisions block (docs/authoring/decisions.md)');
+  else {
+    for (const r of d.foreign.reciprocity) if (!dec.rows[r.iso2] && !dec.rows['*']) errs.push(`decisions.rows has nothing for ${r.iso2}`);
+    for (const k of Object.keys(dec.rows)) if (k !== '*' && !d.foreign.reciprocity.some((r) => r.iso2 === k)) errs.push(`decisions.rows has ${k}, which is not in foreign.reciprocity`);
+    for (const [k, r] of Object.entries(dec.rows)) if (r.status !== 'firm' && !r.who) errs.push(`decisions.rows.${k} needs "who"`);
+    if ((d.knowledgeTest.timeLimitMinutes == null) !== (dec.minutes === 'none')) errs.push('decisions.minutes does not match timeLimitMinutes');
+    if (d.foreign.knowledgeTest === 'required' && dec.others.knowledge === 'waived') errs.push('decisions.others.knowledge contradicts foreign.knowledgeTest');
+  }
   return errs;
 }
 
@@ -116,5 +125,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     else if (kind !== 'all') console.log(`OK ${k} ${s}`);
   }
   console.log(`${n - bad}/${n} valid`);
-  process.exit(bad ? 1 : 0);
+  if (!n) console.log('Nothing was checked. Unpack the content first: CONTENT_KEY=... node scripts/vault.mjs open');
+  process.exit(bad || !n ? 1 : 0);
 }

@@ -11,14 +11,17 @@ const problems = configProblems({ serving: process.env.NETLIFY === 'true' });
 if (process.env.CI || process.env.NETLIFY === 'true') if (!config.isProduction) problems.push('SITE_URL is not set');
 if (problems.length) { for (const p of problems) console.error(`config: ${p}`); process.exit(1); }
 
-// Deploys always publish what is in the vault. On a laptop, unsealed edits win and are announced.
+// Deploys always publish what is in the vault. Anywhere else, unsealed edits win and are announced.
 if (!process.env.CONTENT_DIR && fs.existsSync(path.join(ROOT, 'content.vault'))) {
   const v = await import('./vault.mjs');
-  if (process.env.NETLIFY === 'true' || process.env.CI) console.log(`opened vault: ${v.open({ force: true })} files`);
+  if (process.env.NETLIFY === 'true' || !fs.existsSync(path.join(ROOT, 'content'))) console.log(`opened vault: ${v.open({ force: true })} files`);
   else if (v.stamp()?.vault !== v.vaultHash()) { try { console.log(`opened vault: ${v.open()} files`); } catch (e) { console.warn(`using local content/: ${e.message}`); } }
 }
 const content = await import('../lib/content.mjs');
 const pages = await import('../lib/pages.mjs');
+const { buildInfo } = await import('../lib/buildinfo.mjs');
+const missing = [...content.PUBLISH()].filter((s) => !content.allStateSlugs().includes(s));
+if (missing.length) { console.error(`config: PUBLISH_STATES has names that do not exist: ${missing.join(', ')}. Use slugs such as new-jersey.`); process.exit(1); }
 const { renderLanding } = await import('../lib/landing.mjs');
 const hubs = await import('../lib/hubs.mjs');
 
@@ -49,6 +52,10 @@ write('/robots.txt', `User-agent: *\nDisallow: /api/\n\nSitemap: ${config.siteUr
 console.log(`${n} guide pages, ${segSlugs.length} segment hubs, ${(bytes / 1e6).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 // Netlify serves static files itself, so it needs the same headers the app sends.
 write('/_headers', `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n  Content-Security-Policy: ${csp()}\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+// Netlify keeps <site>.netlify.app and deploy permalinks up beside the real domain.
+const own = process.env.NETLIFY === 'true' && process.env.SITE_NAME ? `${process.env.SITE_NAME}.netlify.app` : null;
+if (own && process.env.CONTEXT === 'production' && new URL(config.siteUrl).host !== own) write('/_redirects', `https://${own}/* ${config.siteUrl}/:splat 301!\n`);
+write('/build.json', JSON.stringify(buildInfo()));
 if (!n) { console.error('no pages were built; is there any second-checked content?'); process.exit(1); }
 // Swap the finished site in, so a failed or slow build never takes the running one down.
 const old = `${FINAL}.old`;
@@ -56,5 +63,6 @@ fs.rmSync(old, { recursive: true, force: true });
 if (fs.existsSync(FINAL)) fs.renameSync(FINAL, old);
 fs.renameSync(DIST, FINAL);
 fs.rmSync(old, { recursive: true, force: true });
-const pending = fs.existsSync(path.join(ROOT, 'content/states')) ? fs.readdirSync(path.join(ROOT, 'content/states')).filter((f) => f.endsWith('.json')).length - content.states().length : 0;
-if (pending > 0 && !process.env.CONTENT_DIR) console.log(`${pending} states are not published because their second check has not happened`);
+const unchecked = content.allStateSlugs().filter((s) => !content.isChecked(s)).length; const held = content.PUBLISH().size ? content.allStateSlugs().length - content.PUBLISH().size : 0;
+if (unchecked && process.env.PREVIEW_UNCHECKED !== 'true') console.log(`${unchecked} states are not published because their second check has not happened`);
+if (held) console.log(`${held} states are held back by PUBLISH_STATES`);

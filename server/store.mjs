@@ -1,4 +1,5 @@
 // Tiny key/value store with three backends: memory (tests), files (Docker/Fly/local), Netlify Blobs.
+// add() writes only if the key is new and says whether it did, so two requests at once cannot both win.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -8,6 +9,8 @@ export function memoryStore() {
   return {
     async get(k) { return m.has(k) ? structuredClone(m.get(k)) : null; },
     async set(k, v) { m.set(k, structuredClone(v)); },
+    async add(k, v) { if (m.has(k)) return false; m.set(k, structuredClone(v)); return true; },
+    async del(k) { m.delete(k); },
     async list(prefix) { return [...m.keys()].filter((k) => k.startsWith(prefix)).sort(); },
   };
 }
@@ -30,6 +33,20 @@ export function fileStore(dir) {
       await fs.writeFile(tmp, JSON.stringify(v));
       await fs.rename(tmp, f);
     },
+    async add(k, v) {
+      const f = file(k);
+      await fs.mkdir(path.dirname(f), { recursive: true });
+      // Written whole under a private name, then linked into place: the link fails if someone else got there first.
+      const tmp = `${f}.${crypto.randomUUID()}.tmp`;
+      await fs.writeFile(tmp, JSON.stringify(v));
+      try { await fs.link(tmp, f); return true; }
+      catch (e) {
+        if (e.code === 'EEXIST') return false;
+        if (!['EPERM', 'ENOTSUP', 'ENOSYS', 'EOPNOTSUPP'].includes(e.code)) throw e; // a disk without hard links
+        try { await fs.writeFile(f, JSON.stringify(v), { flag: 'wx' }); return true; } catch (x) { if (x.code === 'EEXIST') return false; throw x; }
+      } finally { await fs.rm(tmp, { force: true }); }
+    },
+    async del(k) { await fs.rm(file(k), { force: true }); },
     async list(prefix) {
       const out = [];
       async function walk(d, rel) {
@@ -59,6 +76,8 @@ export async function netlifyStore(deployContext = 'production') {
   return {
     get: (k) => s.get(k, { type: 'json' }),
     set: (k, v) => s.setJSON(k, v),
+    add: async (k, v) => (await s.setJSON(k, v, { onlyIfNew: true })).modified,
+    del: (k) => s.delete(k),
     async list(prefix) { const { blobs } = await s.list({ prefix }); return blobs.map((b) => b.key).sort(); },
   };
 }

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { writeContent, stateFixture } from './fixtures.mjs';
 
 // ---- fake Stripe and fake mail -------------------------------------------------------------
-const sessions = new Map(); const mails = []; let lastCheckout; let n = 0; let gets = 0;
+const sessions = new Map(); const mails = []; const refunds = new Map(); let mailDelay = 0; let mailFail = false; let lastCheckout; let n = 0; let gets = 0;
 const fake = http.createServer(async (req, res) => {
   let body = ''; for await (const c of req) body += c;
   res.setHeader('content-type', 'application/json');
@@ -14,9 +14,12 @@ const fake = http.createServer(async (req, res) => {
     sessions.set(id, { id, status: 'open', url: `https://checkout.stripe.com/pay/${id}`, livemode: false, payment_status: 'unpaid', payment_intent: `pi_${n}`, amount_total: 1499, currency: 'usd', customer_details: { email: 'Buyer@Example.com' }, metadata: { state: lastCheckout.get('metadata[state]'), segment: lastCheckout.get('metadata[segment]'), attempt: lastCheckout.get('metadata[attempt]') || undefined } });
     return res.end(JSON.stringify({ id, url: `https://checkout.stripe.com/pay/${id}` }));
   }
-  const m = req.url.match(/^\/v1\/checkout\/sessions\/(.+)$/);
+  const u = new URL(req.url, 'http://x'); const pi = u.pathname.match(/^\/v1\/payment_intents\/(.+)$/);
+  if (pi) return res.end(JSON.stringify({ id: pi[1], amount_received: 1499 }));
+  if (u.pathname === '/v1/refunds') return res.end(JSON.stringify({ data: refunds.get(u.searchParams.get('payment_intent')) || [] }));
+  const m = u.pathname.match(/^\/v1\/checkout\/sessions\/(.+)$/);
   gets++; if (m && sessions.has(m[1])) return res.end(JSON.stringify(sessions.get(m[1])));
-  if (req.url === '/emails') { mails.push(JSON.parse(body)); return res.end('{}'); }
+  if (req.url === '/emails') { if (mailDelay) await new Promise((r) => setTimeout(r, mailDelay)); if (mailFail) { res.statusCode = 500; return res.end('{}'); } mails.push(JSON.parse(body)); return res.end('{}'); }
   res.statusCode = 404; res.end('{}');
 });
 await new Promise((r) => fake.listen(0, r));
@@ -66,7 +69,7 @@ test('free test page never contains the answers', async () => {
 });
 test('nothing is stored, and no score is shown, until an email is given', async () => {
   const b = new Browser(); const before = (await store.list('')).length; let r = await submit(b, { right: 5 });
-  assert.equal(r.loc, '/results/pending/'); assert.equal((await store.list('')).length, before);
+  assert.match(r.loc, /^\/results\/pending\/\?k=[0-9a-f-]{36}$/); assert.equal((await store.list('')).length, before);
   r = await b.go(r.loc); assert.match(r.body_, /Your test is marked/); assert.match(r.body_, /answered 10 of 10/); assert.ok(!r.body_.includes('5 / 10')); assert.ok(!r.body_.includes('email-error'));
   r = await b.post('/api/unlock', { email: 'not-an-email' }); assert.match(r.loc, /e=email/); r = await b.go(r.loc); assert.match(r.body_, /role="alert"/); assert.match(r.body_, /aria-describedby="email-error"/);
   r = await b.post('/api/unlock', { email: 'Me@Example.com', marketing: 'on' }); r = await b.go(r.loc);
@@ -91,7 +94,10 @@ test('marketing needs a tick and a confirmation, and can be stopped', async () =
 });
 test('sensitive pages do not tie the topic to the email', async () => {
   const page = getPage(S, 'suspended-license'); assert.ok(isPrivateTopic(page)); const b = new Browser(); await unlocked(b, { seg: 'suspended-license', email: 'private@x.co' });
-  const l = (await leads()).find((x) => x.email === 'private@x.co'); assert.equal(l.test, 'testland/(private)'); assert.equal(l.score, null); assert.ok(!JSON.stringify(l).includes('suspended'));
+  await settle(); const all = JSON.stringify(await Promise.all((await store.list('lead/')).map(async (k) => [k, await store.get(k)])).then((r) => r.filter(([, v]) => v.email === 'private@x.co')));
+  const l = (await leads()).find((x) => x.email === 'private@x.co'); assert.equal(l.test, '(private)'); assert.equal(l.score, null); assert.match(l.at, /^\d{4}-\d\d$/); assert.ok(!/suspended|testland|T\d\d:/.test(all));
+  const mine = (await Promise.all((await store.list('attempt/')).map((k) => store.get(k)))).filter((a) => a.segment === 'suspended-license'); assert.ok(mine.every((a) => /T00:00:00\.000Z$/.test(a.at)), 'only the day is kept');
+  const mail = mails.find((m) => m.to[0] === 'private@x.co'); assert.ok(!/suspended|testland/i.test(mail.subject + mail.text)); const tok = mail.text.match(/t=(\S+)/)[1]; assert.ok(JSON.parse(Buffer.from(tok.split('.')[0], 'base64url')).x < Date.now() / 1000 + 8 * 86400);
 });
 test('mail to one address is braked', async () => { await settle(); const before = mails.length; for (let i = 0; i < 4; i++) { const b = new Browser(); await unlocked(b, { email: 'target@x.co' }); await settle(); } assert.equal(mails.length, before + 1); });
 test('someone else cannot see an attempt, and the emailed link works on another device without carrying an identity', async () => {
@@ -117,7 +123,7 @@ test('buying opens a guide that starts with what was missed, on every device, an
   const pool = JSON.parse((await d2.go(`/api/test/${S}/${G}`)).body_); assert.ok(missed.every((q) => pool.missed.includes(q.id)));
   const answers = Object.fromEntries(pool.questions.slice(0, 60).map((q) => [q.id, [q.answer, q.h]])); for (const q of missed) answers[q.id] = [q.answer, q.h];
   assert.equal((await d2.go('/api/attempt', { method: 'POST', json: { kind: 'full', state: S, segment: G, answers } })).status, 200);
-  g = await b.go(`/guide/${S}/${G}/`); assert.match(g.body_, /above the/); for (const q of missed) assert.ok(!g.body_.includes(`<summary>${q.q}</summary>`));
+  g = await b.go(`/guide/${S}/${G}/`); assert.match(g.body_, /so that is a pass/); for (const q of missed) assert.ok(!g.body_.includes(`<summary>${q.q}</summary>`));
   assert.equal((await b.go('/api/attempt', { method: 'POST', json: { kind: 'full', state: S, segment: G, answers: { [missed[0].id]: [0, 'stale'] } } })).status, 400, 'answers to an edited question are refused');
   assert.equal(await guide(b, 'general'), 302); assert.match((await b.go('/account')).body_, /adult first license/);
 });
@@ -141,13 +147,18 @@ test('refunds, disputes and their orderings', async () => {
   const t = Math.floor(Date.now() / 1000); assert.equal((await new Browser().go('/api/stripe/webhook', { method: 'POST', raw: '{}', headers: { 'stripe-signature': `t=${t},v1=00` } })).status, 400);
   const st = signed({ type: 'x' }, t - 4000); assert.equal(verifyWebhook(st.raw, st.headers['stripe-signature']), null);
   const mk = async () => { const b = new Browser(); const { id } = await buy(b); return { b, id, pi: sessions.get(id).payment_intent }; };
-  let x = await mk(); await hook('charge.refunded', { refunded: false, payment_intent: x.pi }); assert.equal(await guide(x.b), 200, 'partial refund keeps access');
-  await hook('charge.refunded', { refunded: true, payment_intent: x.pi }); assert.equal(await guide(x.b), 302); await hook('checkout.session.completed', sessions.get(x.id)); assert.equal(await guide(x.b), 302, 'replay must not resurrect');
+  const back = (pi, ...list) => refunds.set(pi, list.map(([id, status, amount = 1499]) => ({ id, status, amount })));
+  let x = await mk(); back(x.pi, ['re_0', 'succeeded', 500]); await hook('charge.refunded', { refunded: false, payment_intent: x.pi }); assert.equal(await guide(x.b), 200, 'partial refund keeps access');
+  back(x.pi, ['re_1', 'succeeded']); await hook('charge.refunded', { refunded: true, payment_intent: x.pi }); assert.equal(await guide(x.b), 302); await hook('checkout.session.completed', sessions.get(x.id)); assert.equal(await guide(x.b), 302, 'replay must not resurrect');
   await hook('charge.dispute.created', { id: 'dp', payment_intent: x.pi, status: 'needs_response' }); await hook('charge.dispute.closed', { id: 'dp', payment_intent: x.pi, status: 'won' }); assert.equal(await guide(x.b), 302, 'winning a dispute does not undo a refund');
-  await hook('refund.failed', { payment_intent: x.pi, status: 'failed' }); assert.equal(await guide(x.b), 200, 'a bounced refund gives access back');
+  back(x.pi, ['re_1', 'failed']); await hook('refund.failed', { id: 're_1', payment_intent: x.pi, status: 'failed' }); assert.equal(await guide(x.b), 200, 'a bounced refund gives access back');
+  back(x.pi, ['re_1', 'failed'], ['re_2', 'succeeded']); await hook('charge.refunded', { refunded: true, payment_intent: x.pi }); await hook('refund.updated', { id: 're_1', payment_intent: x.pi, status: 'failed' }); assert.equal(await guide(x.b), 302, 'a late event about the old refund changes nothing');
+  x = await mk(); await hook('charge.dispute.created', { id: 'iq', payment_intent: x.pi, status: 'warning_needs_response' }); back(x.pi, ['re_3', 'succeeded']); const slow = store.get; store.get = async (k) => { const v = await slow.call(store, k); await new Promise((r) => setTimeout(r, 20)); return v; };
+  await Promise.all([hook('charge.refunded', { refunded: true, payment_intent: x.pi }), hook('charge.dispute.closed', { id: 'iq', payment_intent: x.pi, status: 'warning_closed' })]); store.get = slow; assert.equal(await guide(x.b), 302, 'events that arrive together both count');
   x = await mk(); await hook('charge.dispute.created', { id: 'd1', payment_intent: x.pi, status: 'needs_response' }); assert.equal(await guide(x.b), 302); await hook('charge.dispute.closed', { id: 'd1', payment_intent: x.pi, status: 'won' }); assert.equal(await guide(x.b), 200); await hook('charge.dispute.created', { id: 'd1', payment_intent: x.pi, status: 'needs_response' }); assert.equal(await guide(x.b), 200, 'late event ignored');
   x = await mk(); await hook('charge.dispute.created', { id: 'd2', payment_intent: x.pi, status: 'warning_needs_response' }); assert.equal(await guide(x.b), 200, 'an inquiry is not a dispute');
-  const c = new Browser(); const { id } = await start(c); pay(id); await hook('charge.refunded', { refunded: true, payment_intent: sessions.get(id).payment_intent }); assert.equal((await c.go(`/api/checkout/complete?session_id=${id}`)).status, 410); assert.equal(await guide(c), 302);
+  const c = new Browser(); const { id } = await start(c); pay(id); back(sessions.get(id).payment_intent, ['re_4', 'succeeded']); await hook('charge.refunded', { refunded: true, payment_intent: sessions.get(id).payment_intent }); assert.equal((await c.go(`/api/checkout/complete?session_id=${id}`)).status, 410); assert.equal(await guide(c), 302);
+  assert.notEqual((await start(c)).id, id, 'after a refund the guide can be bought again');
 });
 test('a crash between writes is repaired by the retry', async () => {
   const b = new Browser(); const { id } = await start(b); pay(id, 'crash@x.co'); const real = store.set; let fail = true; store.set = async (k, v) => { if (fail && k.startsWith('purchase/')) { fail = false; throw new Error('disk'); } return real.call(store, k, v); };
@@ -168,7 +179,7 @@ test('cross-site posts are refused', async () => { const b = new Browser(); for 
 test('honeypot stores nothing', async () => { const b = new Browser(); await submit(b); const before = (await store.list('')).length; await b.post('/api/unlock', { email: 'bot@x.co', website: 'http://spam' }); assert.equal((await store.list('')).length, before); });
 test('a test updated mid-way is marked if nearly all of it is still there, otherwise sent back', async () => {
   const b = new Browser(); const page = getPage(S, G); const f = freeForm(page); assert.match((await b.post('/api/attempt', { state: S, segment: G, v: 'old', ids: 'nope' })).loc, /stale=1/);
-  assert.equal((await b.post('/api/attempt', { state: S, segment: G, v: 'old', ids: f.questions.slice(1).map((q) => q.id).join(','), ...answersFor(page, 10) })).loc, '/results/pending/'); assert.match((await b.go('/results/pending/')).body_, /answered 9 of 9/);
+  assert.equal((await b.post('/api/attempt', { state: S, segment: G, v: 'old', ids: f.questions.slice(1).map((q) => q.id).join(','), ...answersFor(page, 10) })).loc.slice(0, 17), '/results/pending/'); assert.match((await b.go('/results/pending/')).body_, /answered 9 of 9/);
   await b.post('/api/attempt', { state: S, segment: G, v: f.version, 'q:__proto__': '1', 'q:nope': '2', [`q:${f.questions[0].id}`]: '9' }); assert.match((await b.go('/results/pending/')).body_, /answered 0 of 10/);
 });
 test('unknown pages and path tricks', async () => { const b = new Browser(); for (const p of ['/guide/testland/nope', '/practice/nope/general', '/guide/..%2f..%2fetc/passwd', '/results/zzz', '/results/pending']) assert.equal((await b.go(p)).status, 404, p); assert.equal(getPage('testland', 'undocumented-immigrants'), null); assert.equal(getPage('__proto__', 'general'), null); assert.equal(getPage('testland', 'constructor'), null); });
@@ -188,6 +199,39 @@ test('separately scored parts must each be passed', () => {
   const e = examSpec({ state: st, def: {} }); assert.deepEqual([e.questions, e.pass], [14, 11]); const qs = [...Array(4)].map((_, i) => ({ id: `s${i}`, topic: 'signs', options: ['a', 'b'], answer: 0, h: 'h' })).concat([...Array(10)].map((_, i) => ({ id: `r${i}`, topic: 'speed', options: ['a', 'b'], answer: 0, h: 'h' })));
   const ans = (wrong) => Object.fromEntries(qs.map((q) => [q.id, wrong.includes(q.id) ? 1 : 0])); assert.equal(grade(qs, ans([]), e).pass, true); const g = grade(qs, ans(['s0']), e); assert.equal(g.score, 13); assert.equal(g.pass, false); assert.equal(grade(qs, ans(['r0', 'r1', 'r2']), e).pass, true);
 });
+const DEC = { others: { knowledge: 'required', road: 'required' }, rows: {}, languageList: 'complete', minutes: 'none', expired: { knowledge: 'conditional', road: 'conditional' }, puertoRico: { knowledge: 'unknown', road: 'unknown' }, territory: { knowledge: 'waived', road: 'waived' }, experienced: null, young: null, motorcyclePercent: null, countPublished: true, passPublished: true };
+test('sign parts hold sign questions, with pictures first', () => {
+  const st = stateFixture({ decisions: DEC }); st.knowledgeTest.sections = [{ name: 'Road signs', questions: 4, passCorrect: 4 }, { name: 'Rules', questions: 10, passCorrect: 7 }]; const e = examSpec({ state: st, def: {} }); assert.deepEqual(e.signTopics, ['signs']); assert.equal(isSign({ topic: 'signals-markings' }, e), false);
+  assert.equal(isSign({ topic: 'signals-markings' }, examSpec({ state: { ...st, decisions: { ...DEC, signPart: 'signs-and-signals' } }, def: {} })), true);
+  st.knowledgeTest.sections = [{ name: 'Road signs (4 of the 10)', questions: 4, passCorrect: 2 }]; assert.match(examSpec({ state: st, def: {} }).note, /10 questions and you need 8, including at least 2 of the 4 on road signs/);
+});
+test('versions, clocks and hedges follow the reviewed decisions', () => {
+  const spec = (dec, def = {}, over = {}) => { const st = stateFixture({ decisions: { ...DEC, ...dec }, ...over }); return examSpec({ state: st, def }); };
+  let e = spec({ young: { maxAge: 20, questions: 12, pass: 10, minutes: 75, where: 'office', published: true } }, { age: 18 }); assert.deepEqual([e.questions, e.minutes], [12, 75]); assert.match(e.note, /aged 20 and under/); assert.equal(spec({ young: { maxAge: 17, questions: 12, pass: 10, minutes: null, where: 'office', published: true } }, { age: 18 }).questions, 10);
+  e = spec({ experienced: { who: 'people already licensed', questions: 25, pass: 20, minutes: null } }, { slug: 'new-resident-license-transfer' }); assert.equal(e.questions, 25); assert.match(e.note, /A first license is 10 questions/);
+  assert.equal(spec({ passPublished: false }).official, false); assert.match(spec({ countPublished: false }).note, /publishes the pass mark \(80%\) but not the number/); const st = stateFixture({ decisions: { ...DEC, minutes: 'online' } }); st.knowledgeTest.timeLimitMinutes = 60; e = examSpec({ state: st, def: {} }); assert.equal(e.minutes, null); assert.match(e.note, /60-minute limit is for the online version/);
+});
+test('a motorcycle test keeps the state’s pass rate when only half of it is published', () => {
+  const st = stateFixture({ decisions: { ...DEC, motorcyclePercent: 80 } }); st.motorcycle.knowledgeQuestions = null; st.motorcycle.knowledgePass = 16; let e = examSpec({ state: st, def: { exam: 'motorcycle' } }); assert.deepEqual([e.questions, e.pass, e.official], [20, 16, false]);
+  st.motorcycle.knowledgePass = null; st.decisions = { ...DEC, motorcyclePercent: 75 }; e = examSpec({ state: st, def: { exam: 'motorcycle' } }); assert.deepEqual([e.questions, e.pass], [25, 19]); st.motorcycle.knowledgeQuestions = 16; assert.match(examSpec({ state: st, def: { exam: 'motorcycle' } }).note, /asks 16 questions/);
+});
+test('"Waived" is shown only for a firm agreement, and a dossier without one says what is required', async () => {
+  const { testsFor, countryVerdict, situationTests } = await import('../lib/verdict.mjs'); const c = { slug: 'de', iso2: 'DE', demonym: 'German', name: 'Germany' }; const at = (status, who = null) => stateFixture({ decisions: { ...DEC, rows: { DE: { status, who } } } });
+  assert.deepEqual([testsFor(at('firm'), c).knowledge, testsFor(at('partial'), c).knowledge, testsFor(at('unconfirmed'), c).knowledge], ['waived', 'conditional', 'unknown']);
+  assert.match(countryVerdict(at('partial', 'green-card holders'), c), /only for green-card holders/); assert.match(countryVerdict(at('unconfirmed', 'the state does not list it'), c), /not settled: the state does not list it/); assert.match(countryVerdict(at('firm'), { ...c, iso2: 'GB', demonym: 'British', name: 'United Kingdom' }), /no published exchange agreement between Testland and the United Kingdom/);
+  const st = stateFixture({ decisions: DEC, foreign: { ...stateFixture().foreign, knowledgeTest: 'conditional', roadTest: 'conditional' } }); assert.equal(testsFor(st, { ...c, iso2: 'GB' }).road, 'required');
+  const t = (slug) => situationTests({ state: st, def: { slug, family: 'relocation' } }); assert.equal(t('new-resident-license-transfer').knowledge, 'waived'); assert.equal(t('expired-out-of-state-license').knowledge, 'conditional'); assert.equal(t('us-citizens-returning-from-abroad'), null);
+  const bc = stateFixture(); bc.foreign.reciprocity = [{ country: 'Canada (British Columbia)', iso2: 'CA', waives: ['knowledge', 'road'], conditions: 'No other province is covered.', src: ['a'] }]; assert.equal(testsFor(bc, { ...c, iso2: 'CA' }).knowledge, 'conditional');
+});
+test('a language is called missing only where the state publishes its whole list', async () => {
+  const { languageVerdict } = await import('../lib/verdict.mjs'); const def = { languages: [['Arabic']] }; const es = { languages: [['Spanish']] }; const at = (languageList) => stateFixture({ decisions: { ...DEC, languageList } });
+  assert.match(languageVerdict(at('complete'), def), /not on Testland’s list/); assert.match(languageVerdict(at('partial'), def), /could not confirm an Arabic knowledge test.*We could confirm English and Spanish/); assert.match(languageVerdict(at('complete'), es), /^Yes\./); assert.match(languageVerdict(at('partial'), es), /is reported/);
+});
+test('a guide after a failed part names the part, and every link in it has a target', async () => {
+  const { renderGuidePage } = await import('../lib/guide.mjs'); const { computeStats } = await import('../lib/stats.mjs'); const page = getPage(S, G); const form = freeForm(page); const a = (right) => { const g = grade(form.questions, Object.fromEntries(form.questions.map((q, i) => [q.id, i < right ? q.answer : (q.answer + 1) % 4])), form.exam); return { id: 'a', state: S, segment: G, at: '2026-11-28', ...g }; };
+  const failed = { ...a(9), pass: false, sections: [{ name: 'Road signs', score: 3, total: 4, need: 4, pass: false }] }; const html = renderGuidePage(page, { stats: computeStats(page, [failed]) }); assert.match(html, /enough in total, but road signs was 3 of 4 and needs 4/); assert.ok(!/-\d+ short/.test(html));
+  const all = buildPool(page).questions; const none = { ...a(0), ...grade(all, {}, form.exam), state: S, segment: G, at: '2026-11-28' }; const h2 = renderGuidePage(page, { stats: computeStats(page, [none]) }); for (const m of h2.matchAll(/href="#([a-z0-9-]+)"/g)) assert.ok(h2.includes(`id="${m[1]}"`), `dead link #${m[1]}`);
+});
 test('free forms never add up to the paid pool', () => { const shared = new Map(); for (const p of allPages()) { const pool = buildPool(p); const form = new Set(freeForm(p).questions.map((q) => q.id)); for (const q of pool.questions) if (/^[ln]-/.test(q.id)) { const s = shared.get(q.id) || { free: false }; s.free ||= form.has(q.id); shared.set(q.id, s); } } const all = [...shared.values()]; assert.ok(all.filter((s) => s.free).length / all.length < 0.6); });
 test('each page has its own form and pool', () => { const ids = (seg) => freeForm(getPage(S, seg)).questions.map((q) => q.id).sort().join(); assert.notEqual(ids('general'), ids('adult-first-license')); assert.equal(freeForm(getPage(S, 'general')).version, freeForm(getPage(S, 'general')).version); const c = buildPool(getPage(S, 'leftish-drivers')); assert.ok(c.questions.some((q) => q.id.startsWith('x-'))); assert.ok(c.questions.some((q) => q.id.startsWith('t-left-side-driver-'))); for (const q of c.questions) { assert.ok(q.answer < q.options.length); assert.equal(new Set(q.options).size, q.options.length); } assert.equal(new Set(c.questions.map((q) => q.id)).size, c.questions.length); });
 test('every landing page renders, links to its hub, and the hub links back', () => {
@@ -201,12 +245,75 @@ test('node server: protocol-relative paths, other hosts and spoofed addresses', 
   const hit = (o) => new Promise((res) => { const r = http.request({ port, host: '127.0.0.1', ...o, headers: { host: 'site.test', ...o.headers } }, (x) => { let b = ''; x.on('data', (c) => { b += c; }); x.on('end', () => res({ status: x.statusCode, loc: x.headers.location, b })); }); r.end(o.body); });
   const evil = { method: 'POST', body: `state=${S}&segment=${G}`, headers: { origin: 'https://evil.test', 'content-type': 'application/x-www-form-urlencoded' } };
   assert.equal((await hit({ ...evil, path: '//evil.test/api/attempt' })).status, 405, 'treated as a static path on this host'); assert.equal((await hit({ ...evil, path: '/api/attempt' })).status, 403);
-  const other = await hit({ path: `/practice/${S}/${G}/`, headers: { host: 'alias.fly.dev' } }); assert.equal(other.status, 301); assert.equal(other.loc, `https://site.test/practice/${S}/${G}/`);
+  const other = await hit({ path: `/practice/${S}/${G}/`, headers: { host: 'alias.fly.dev' } }); assert.equal(other.status, 302); assert.equal(other.loc, `https://site.test/practice/${S}/${G}/`);
+  assert.equal((await hit({ path: `/practice/${S}/${G}/`, headers: { host: 'site.test:443' } })).status, 200);
+  const { config } = await import('../site.config.mjs'); config.trustProxy = 'xff'; const via = (h) => hit({ path: `/practice/${S}/${G}/`, headers: { host: 'app:8080', ...h } });
+  assert.equal((await via({ 'x-forwarded-host': 'site.test' })).status, 200, 'a proxy that renames Host'); assert.equal((await via({})).status, 200, 'no way to tell, so no redirect'); assert.equal((await via({ 'x-forwarded-host': 'www.site.test' })).status, 302); config.trustProxy = '';
   let blocked = 0; for (let i = 0; i < 70; i++) if ((await hit({ ...evil, path: '/api/attempt', headers: { ...evil.headers, origin: 'https://site.test', 'fly-client-ip': `1.2.3.${i}`, 'x-forwarded-for': `9.9.9.${i}` } })).status === 429) blocked++; assert.ok(blocked > 0, 'untrusted proxy headers must not reset the limit');
+});
+test('a Netlify alias sends readers to the real address and takes no forms', async () => {
+  const { offSite } = await import('../server/app.mjs'); const at = (m, p, host = 'mysite.netlify.app') => offSite(new Request(`https://${host}${p}`, { method: m }));
+  assert.equal(at('GET', '/practice/a/b/', 'site.test'), null); assert.equal(at('GET', '/practice/a/b/?x=1').headers.get('location'), 'https://site.test/practice/a/b/?x=1'); assert.equal(at('POST', '/api/checkout').status, 421); assert.equal(at('POST', '/api/stripe/webhook'), null);
+});
+test('a burst sends one email, a failed send can be tried again, and one marked test unlocks once', async () => {
+  await settle(); const b = new Browser(); await submit(b); const jar = { ...b.jar }; mailDelay = 40; const n0 = mails.length; const rows0 = (await store.list('attempt/')).length;
+  const rs = await Promise.all([...Array(12)].map(async (_, i) => { const c = new Browser(); c.jar = { ...jar }; return c.post('/api/unlock', { email: i < 8 ? 'burst@x.co' : `other${i}@x.co` }); })); await settle(); mailDelay = 0;
+  assert.ok(rs.every((r) => r.status === 303)); assert.equal(mails.length, n0 + 1); assert.equal((await store.list('attempt/')).length, rows0 + 1); assert.equal((await leads()).filter((l) => /^(burst|other\d+)@x\.co$/.test(l.email)).length, 1);
+  await buy(new Browser(), { email: 'slowmail@x.co' }); await settle(); mailDelay = 40; const n1 = mails.length; await Promise.all([...Array(6)].map(() => new Browser().post('/api/restore', { email: 'slowmail@x.co' }))); await settle(); mailDelay = 0; assert.equal(mails.length, n1 + 1);
+  await buy(new Browser(), { email: 'retry@x.co' }); await settle(); mailFail = true; await new Browser().post('/api/restore', { email: 'retry@x.co' }); await settle(); mailFail = false; const n2 = mails.length; await new Browser().post('/api/restore', { email: 'retry@x.co' }); await settle(); assert.equal(mails.length, n2 + 1);
+});
+test('results mail has a daily ceiling, and old unbought attempts are cleared', async () => {
+  const { config } = await import('../site.config.mjs'); await settle(); const keep = config.resultsMailsPerDay; config.resultsMailsPerDay = (await store.list('mailday/')).length; const n0 = mails.length; const b = new Browser(); await unlocked(b, { email: 'ceiling@x.co' }); await settle(); assert.equal(mails.length, n0); config.resultsMailsPerDay = keep;
+  const old = `attempt/${(Math.floor(Date.now() / 864e5) - 300).toString(16).padStart(8, '0')}-0000-0000-0000-000000000000`; const nu = (await store.list('attempt/'))[0]; await store.set(old, {}); for (const k of await store.list('sweep/')) await store.del(k);
+  await unlocked(new Browser()); await settle(); assert.equal(await store.get(old), null); assert.ok(await store.get(nu));
+});
+test('two tests waiting: each gate shows its own, and one email opens both', async () => {
+  const b = new Browser(); const one = await submit(b, { right: 9 }); const two = await submit(b, { seg: 'general', right: 2 });
+  assert.match((await b.go(one.loc)).body_, new RegExp(getPage(S, G).testName)); const k = one.loc.split('k=')[1]; const r = await b.post('/api/unlock', { k, email: 'both@x.co' }); assert.equal(r.loc, `/results/${k}/`); assert.match((await b.go(r.loc)).body_, /9 \/ 10/);
+  const g2 = await b.go(two.loc); assert.match(g2.loc, /^\/results\/[0-9a-f-]{36}\/$/); assert.match((await b.go(g2.loc)).body_, /2 \/ 10/); assert.equal((await b.go('/results/pending/')).status, 303, 'Back to the gate leads to the results');
+});
+test('a friend’s results link is shown but does not change your guide, unless you say it was yours', async () => {
+  const me = new Browser(); const mine = await unlocked(me, { right: 10 }); const friend = new Browser(); await unlocked(friend, { right: 1, email: 'friend@x.co' }); await settle();
+  const link = mails.filter((m) => m.to[0] === 'friend@x.co').at(-1).text.match(/https:\/\/site\.test(\/results\S+)/)[1]; const r = await me.go(link); const page = await me.go(r.loc); assert.match(page.body_, /1 \/ 10/); assert.match(page.body_, /This was my test too/);
+  await buy(me, { attempt: mine }); let g = await me.go(`/guide/${S}/${G}/`); assert.match(g.body_, /10 of 10/); assert.ok(!/Your attempts/.test(g.body_));
+  await me.post('/api/mine', { id: r.loc.match(/[0-9a-f-]{36}/)[0] }); g = await me.go(`/guide/${S}/${G}/`); assert.match(g.body_, /Your attempts/); assert.equal((await new Browser().post('/api/mine', { id: mine })).status, 404);
+});
+test('a bounced bank debit can be paid again, with or without its webhook', async () => {
+  let b = new Browser(); let { id } = await start(b); Object.assign(sessions.get(id), { status: 'complete' }); assert.match((await b.post('/api/checkout', { state: S, segment: G })).loc, /complete\?/, 'still processing'); await hook('checkout.session.async_payment_failed', { id }); assert.notEqual((await start(b)).id, id);
+  b = new Browser(); ({ id } = await start(b)); Object.assign(sessions.get(id), { status: 'complete', payment_intent: { id: 'pi_x', status: 'requires_payment_method' } }); assert.equal((await b.go(`/api/checkout/complete?session_id=${id}`)).status, 402); assert.notEqual((await start(b)).id, id);
+});
+test('refunding the second of two payments points that device to the restore page, not to a third payment', async () => {
+  const a = new Browser(); await buy(a, { email: 'two@x.co' }); const b = new Browser(); const two = await buy(b, { email: 'two@x.co' }); const pi = sessions.get(two.id).payment_intent; refunds.set(pi, [{ id: 're', status: 'succeeded', amount: 1499 }]); await hook('charge.refunded', { refunded: true, payment_intent: pi });
+  assert.equal(await guide(a), 200); assert.equal((await b.go(`/guide/${S}/${G}/`)).loc, '/restore?dup=1'); assert.equal((await b.post('/api/checkout', { state: S, segment: G })).loc, '/restore?dup=1'); assert.match((await b.go('/restore?dup=1')).body_, /bought this guide twice/);
+});
+test('losing the Stripe key does not lock out real buyers', async () => {
+  const { config } = await import('../site.config.mjs'); const k = config.stripeKey; const b = new Browser(); const { id } = await buy(b); await store.set(`purchase/${id}`, { ...(await store.get(`purchase/${id}`)), livemode: true });
+  for (const x of ['', 'oops', 'sk_live_x', 'rk_live_x']) { config.stripeKey = x; assert.equal(await guide(b), 200, x); } config.stripeKey = 'oops'; assert.match((await b.go('/api/health')).body_, /does not look like/); config.stripeKey = k;
+});
+test('stopping mail stops results mail, and the list never hears of someone who did not join', async () => {
+  const { config } = await import('../site.config.mjs'); const heard = []; const srv = http.createServer(async (q, r) => { let t = ''; for await (const c of q) t += c; heard.push(JSON.parse(t)); r.end('{}'); }); await new Promise((r) => srv.listen(0, r)); config.leadsWebhookUrl = `http://127.0.0.1:${srv.address().port}`;
+  const b = new Browser(); await unlocked(b, { email: 'nostop@x.co' }); await settle(); const t = mails.filter((m) => m.to[0] === 'nostop@x.co').at(-1).text.match(/\/email\?t=(\S+)/)[1]; await b.post('/api/email', { t, action: 'stop' }); await settle(); assert.equal(heard.length, 0);
+  for (const k of await store.list('mail/results/')) await store.del(k); const n0 = mails.length; await unlocked(new Browser(), { email: 'nostop@x.co' }); await settle(); assert.equal(mails.length, n0);
+  await b.post('/api/email', { t, action: 'confirm' }); await b.post('/api/email', { t, action: 'stop' }); await settle(); assert.deepEqual(heard.map((x) => x.confirmed), [true, false]); config.leadsWebhookUrl = ''; srv.close();
+});
+test('without JavaScript, a test updated mid-way keeps its answers', async () => { const b = new Browser(); const page = getPage(S, G); assert.ok((await b.go(`/practice/${S}/${G}/`)).body_.includes('name="ids"')); assert.match((await b.post('/api/attempt', { state: S, segment: G, v: 'old', ...answersFor(page, 10) })).loc, /pending/); });
+test('health does not depend on one state being published', async () => { const r = await new Browser().go('/api/health'); assert.equal(r.status, 200, r.body_); });
+test('shutdown lets a request in progress finish', async () => {
+  const { shutdown } = await import('../server/node.mjs'); const slow = { ...memoryStore(), async get() { await new Promise((r) => setTimeout(r, 150)); return null; } }; const srv = createServer({ store: slow, dist: '/nonexistent' }); await new Promise((r) => srv.listen(0, r));
+  const got = fetch(`http://127.0.0.1:${srv.address().port}/api/health`, { headers: { host: 'site.test' } }).then((r) => r.status); await new Promise((r) => setTimeout(r, 40)); await shutdown(srv); assert.equal(await got, 200);
+});
+test('a server whose pages were built with another price or other states says so', async () => {
+  const { buildProblems } = await import('../server/node.mjs'); const { buildInfo } = await import('../lib/buildinfo.mjs'); const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path'); const d = fs.mkdtempSync(path.join(os.tmpdir(), 'd-'));
+  assert.match(buildProblems(d)[0], /missing/); fs.writeFileSync(path.join(d, 'build.json'), JSON.stringify(buildInfo())); assert.deepEqual(buildProblems(d), []); fs.writeFileSync(path.join(d, 'build.json'), JSON.stringify({ ...buildInfo(), priceCents: 999 })); assert.match(buildProblems(d).join(), /priceCents was 999/);
+});
+test('articles agree with what follows', async () => {
+  const { article, fill } = await import('../lib/tokens.mjs'); for (const x of ['Alabama', 'Ohio', 'MVD', '18', '80', 'instruction permit', 'unrestricted license', 'Indian']) assert.equal(article(x), 'an', x); for (const x of ['Utah', 'DMV', 'UAE', 'Ukrainian', 'Ugandan', '25', '110', 'European', 'one-way', 'uniform']) assert.equal(article(x), 'a', x);
+  assert.equal(fill('Get a {State} permit. A {State} test, an {agency} form.', stateFixture({ name: 'Iowa', agency: { ...stateFixture().agency, short: 'DOT' } })), 'Get an Iowa permit. An Iowa test, a DOT form.');
 });
 test('config refuses to run unsafely', async () => { const { execFileSync } = await import('node:child_process'); const run = (env) => { try { return execFileSync('node', ['-e', "import('./site.config.mjs').then((m) => console.log(JSON.stringify(m.configProblems())))"], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' }); } catch (e) { return String(e.stderr); } }; assert.match(run({ URL: 'https://a.co' }), /SESSION_SECRET/); assert.match(run({ SITE_URL: 'a.co' }), /full address/); assert.match(run({ SITE_URL: 'https://a.co', SESSION_SECRET: 'x'.repeat(32), SITE_NAME: 'petsof' }), /^\[\]/); });
 test('vault: round trip, refuses to drop files, protects unsealed edits', async () => {
   const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path'); const { execFileSync } = await import('node:child_process'); const d = fs.mkdtempSync(path.join(os.tmpdir(), 'v-')); fs.mkdirSync(path.join(d, 'scripts')); fs.copyFileSync('scripts/vault.mjs', path.join(d, 'scripts/vault.mjs')); fs.mkdirSync(path.join(d, 'content/a'), { recursive: true });
   const w = (f, v) => fs.writeFileSync(path.join(d, 'content', f), v); w('a/1.json', '{"x":"secret words"}'); w('a/2.json', '{"y":2}'); const run = (...a) => { try { return execFileSync('node', ['scripts/vault.mjs', ...a], { cwd: d, env: { PATH: process.env.PATH, CONTENT_KEY: 'ab'.repeat(32) }, encoding: 'utf8', stdio: 'pipe' }); } catch (e) { return `ERR ${e.stderr}`; } };
-  assert.match(run('seal'), /sealed 2/); assert.ok(!fs.readFileSync(path.join(d, 'content.vault')).includes('secret')); fs.rmSync(path.join(d, 'content/a/2.json')); assert.match(run('seal'), /refusing to drop 1/); assert.match(run('open'), /not in the vault/); assert.match(run('open', '--force'), /wrote 2/); w('a/1.json', '{"x":'); assert.match(run('seal'), /not valid/); assert.match(run('seal', '--wip'), /sealed 2/);
+  assert.match(run('seal'), /sealed 2/); assert.ok(!fs.readFileSync(path.join(d, 'content.vault')).includes('secret')); fs.rmSync(path.join(d, 'content/a/2.json')); assert.match(run('seal'), /refusing to drop 1/); assert.match(run('open'), /not in the vault/); assert.match(run('open', '--force'), /wrote 2/); assert.ok(fs.readdirSync(d).some((f) => f.startsWith('content.bak-')), 'forced opening sets unsealed work aside');
+  w('a/new.json', '{"draft":,}'); assert.match(run('open'), /not in the vault/); fs.rmSync(path.join(d, 'content/a/new.json')); w('notes.md', 'x'); assert.match(run('open'), /not in the vault/); fs.rmSync(path.join(d, 'content/notes.md')); assert.match(run('open'), /wrote 2/); w('a/1.json', '{"x":'); assert.match(run('seal'), /not valid/); assert.match(run('seal', '--wip'), /sealed 2/);
 });

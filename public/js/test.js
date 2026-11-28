@@ -25,7 +25,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* private window: carry on without history */ }
   };
   const TOPIC = { signs: 'Signs', 'signals-markings': 'Signals and markings', 'right-of-way': 'Right of way', speed: 'Speed', parking: 'Parking', 'turns-lanes': 'Turns and lanes', 'sharing-road': 'Sharing the road', 'school-emergency': 'School buses and emergency vehicles', 'alcohol-drugs': 'Alcohol and drugs', 'phones-belts-kids': 'Phones, belts and child seats', 'night-weather': 'Night and weather', highway: 'Freeways', 'licensing-law': 'License law', gdl: 'Graduated licensing', 'points-penalties': 'Points and penalties', 'vehicle-crash': 'Vehicle and crashes', 'state-quirks': 'State quirks', 'seniors-medical': 'Health and aging', 'documents-process': 'Process and paperwork', motorcycle: 'Motorcycle', moped: 'Moped', 'cdl-general': 'CDL general', 'cdl-airbrakes': 'Air brakes', 'cdl-combination': 'Combination', 'cdl-hazmat': 'Hazmat', 'cdl-passenger': 'Passenger', 'cdl-schoolbus': 'School bus', 'cdl-tanker': 'Tank', 'cdl-doubles': 'Doubles and triples', 'cdl-pretrip': 'Pre-trip and skills', 'cdl-state': 'State CDL rules', 'rv-heavy': 'RV and towing', 'for-hire': 'Driving for hire' };
-  const isSign = (q) => q.topic === 'signs' || q.topic === 'signals-markings';
+  const isSign = (q) => (pool.exam.signTopics || ['signs']).includes(q.topic);
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const missed = () => pool.questions.filter((q) => mem.stats[q.id] && !mem.stats[q.id].l);
@@ -42,7 +42,9 @@
     const e = pool.exam;
     if (!e.sections) return shuffle(drawMix(Math.min(e.questions, pool.questions.length), pool.questions));
     const n = e.sections.filter((s) => s.kind === 'signs').reduce((t, s) => t + s.questions, 0);
-    return [...shuffle(drawMix(n, pool.questions.filter(isSign))), ...shuffle(drawMix(e.questions - n, pool.questions.filter((q) => !isSign(q))))];
+    // Pictures first in the sign part, as on the real one.
+    const signs = pool.questions.filter(isSign); const part = draw(signs.filter((q) => q.sign), n); part.push(...draw(signs.filter((q) => !q.sign), n - part.length));
+    return [...shuffle(part), ...shuffle(drawMix(e.questions - part.length, pool.questions.filter((q) => !isSign(q))))];
   }
   const prep = (q) => { const order = shuffle(q.options.map((_, i) => i)); return { q, order, options: order.map((i) => q.options[i]), right: order.indexOf(q.answer), pick: null, flag: false }; };
   function remember(item) {

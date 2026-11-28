@@ -17,8 +17,8 @@ export const config = {
   // What the guide plus unlimited retakes costs. The first practice test is free.
   priceCents: Number(env.GUIDE_PRICE_CENTS || 1499),
   currency: (env.GUIDE_CURRENCY || 'usd').toLowerCase(),
-  stripeKey: env.STRIPE_SECRET_KEY || '',
-  stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
+  stripeKey: (env.STRIPE_SECRET_KEY || '').trim(),
+  stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET || '').trim(),
   stripeApiBase: trim(env.STRIPE_API_BASE || 'https://api.stripe.com'),
   stripeAutomaticTax: env.STRIPE_AUTOMATIC_TAX === 'true',
   // Only needed with a Stripe custom checkout domain.
@@ -27,6 +27,8 @@ export const config = {
   resendKey: env.RESEND_API_KEY || '',
   resendApiBase: trim(env.RESEND_API_BASE || 'https://api.resend.com'),
   emailFrom: env.EMAIL_FROM || '',
+  // Results emails are a copy of what is already on screen, so they stop first and leave room for purchase and restore links.
+  resultsMailsPerDay: Number(env.RESULTS_MAILS_PER_DAY || 1000),
   // Optional: people who asked for emails are also POSTed here (Zapier, Make, your ESP's inbound hook).
   leadsWebhookUrl: env.LEADS_WEBHOOK_URL || '',
   adminToken: env.ADMIN_TOKEN || '',
@@ -44,6 +46,9 @@ export function configProblems({ serving = true } = {}) {
   if (serving && config.sessionSecret.length < 32) p.push('SESSION_SECRET must be set to at least 32 random characters');
   if (parsed.protocol !== 'https:') p.push('SITE_URL must be https in production');
   if (!Number.isInteger(config.priceCents) || config.priceCents < 50) p.push('GUIDE_PRICE_CENTS must be a whole number of at least 50');
+  let digits = 2; try { digits = new Intl.NumberFormat('en-US', { style: 'currency', currency: config.currency.toUpperCase() }).resolvedOptions().maximumFractionDigits; } catch { digits = -1; }
+  if (digits !== 2) p.push('GUIDE_CURRENCY must be a currency with two decimal places, such as usd');
+  if (!Number.isInteger(config.resultsMailsPerDay) || config.resultsMailsPerDay < 0) p.push('RESULTS_MAILS_PER_DAY must be a whole number');
   return p;
 }
 

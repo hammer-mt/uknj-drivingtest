@@ -2,12 +2,20 @@ app = "uknj-drivingtest"
 primary_region = "ewr"
 
 # fly deploy --build-secret CONTENT_KEY=... --build-arg SITE_URL=https://your-domain
+# Also as --build-arg, because they are printed on static pages: BRAND_NAME, OPERATOR_NAME, SUPPORT_EMAIL, GUIDE_PRICE_CENTS,
+# GUIDE_CURRENCY, PUBLISH_STATES. Everything else (keys and secrets, and CONTENT_KEY again) goes in with "fly secrets set".
+kill_timeout = "10s"
 [build]
 
 # Leads, attempts and purchases are files here. Back this volume up. Create it once: fly volumes create data --size 1
 [mounts]
   source = "data"
   destination = "/data"
+
+# Unpacking the content at start takes about 400 MB for a moment.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
 
 [http_service]
   internal_port = 8080

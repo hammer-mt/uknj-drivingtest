@@ -13,6 +13,7 @@ for (const p of pages) {
   const u = '/' + path.relative(DIST, p).split(path.sep).join('/').replace(/index\.html$/, ''); const t = fs.readFileSync(p, 'utf8');
   if (t.length > 250_000) big++;
   if (/\{(State|agency|permit|questions|knowledgeTest)\}|>undefined<|\[object Object\]|\bNaN\b/.test(t)) err(`${u}: unfilled token or undefined`);
+  const art = t.match(/\b(a (Alabama|Alaska|Arizona|Arkansas|Idaho|Illinois|Indiana|Iowa|Ohio|Oklahoma|Oregon|MVD|MVA|MVC|RMV|OMV|instruction|operator|intermediate|examin|unrestricted)\b|an (Utah|DMV|BMV|Texas|California|permit|license)\b)/i); if (art) err(`${u}: article: ${art[0]}`);
   if (/\sstyle="|<script>(?!\s*{)|\son[a-z]+="/.test(t)) err(`${u}: inline style or script (blocked by CSP)`);
   const get = (re) => t.match(re)?.[1]; const noindex = /name="robots" content="noindex/.test(t);
   const title = get(/<title>([^<]*)/); const desc = get(/<meta name="description" content="([^"]*)/); const can = get(/rel="canonical" href="([^"]*)/); const h1 = get(/<h1[^>]*>([^<]*)/);

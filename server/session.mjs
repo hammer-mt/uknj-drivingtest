@@ -1,6 +1,6 @@
 // Signed, HttpOnly cookies. Deliberately not interchangeable:
-//   dtp  pending  one marked-but-unseen free test. Nothing is stored on the server until an email is given.
-//   dta  attempts results this browser has unlocked.
+//   dtp  pending  marked-but-unseen free tests. Nothing is stored on the server until an email is given.
+//   dta  attempts results this browser has unlocked (a), and results it may only look at (v).
 //   dtr  reader   "an email was given once". Carries no identity.
 //   dtb  buyer    purchase ids proven by the return from Stripe, and email hashes proven by a magic link.
 //   dtc  checkout sessions this browser started, so that only it is let in by the return link.

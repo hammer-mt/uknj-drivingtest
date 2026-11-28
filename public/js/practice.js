@@ -8,13 +8,10 @@
   const btn = (txt, c, fn) => { const b = el('button', `btn ${c}`, txt); b.type = 'button'; b.addEventListener('click', fn); return b; };
   const picked = (f) => f.querySelector('input:checked');
 
-  // Answers, position and deadline survive a reload or a failed send. They are cleared by the results page, not here.
+  // Answers, position and deadline survive a reload or a failed send. They are cleared once the test has been marked.
   let saved = {}; try { saved = JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch { /* storage blocked */ }
   qs.forEach((f) => f.querySelectorAll('input').forEach((r) => { if (saved.a?.[r.name] === r.value) r.checked = true; }));
   const keep = () => { const a = {}; form.querySelectorAll('input[type=radio]:checked').forEach((r) => { a[r.name] = r.value; }); saved = { ...saved, a, i }; try { sessionStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* storage blocked */ } };
-
-  // The question ids go along so that a test updated mid-way can still be marked.
-  const ids = el('input'); ids.type = 'hidden'; ids.name = 'ids'; ids.value = [...new Set([...form.querySelectorAll('input[type=radio]')].map((r) => r.name.slice(2)))].join(','); form.append(ids);
 
   const bar = el('div', 't-bar'); const count = el('span'); const time = el('span', 't-time'); bar.append(count, time);
   const live = el('div', 'sr'); live.setAttribute('aria-live', 'polite');
@@ -38,31 +35,36 @@
     if (blank && !confirm(`${blank} unanswered. Mark the test anyway?`)) return;
     sent = true; keep(); form.submit();
   }
-  form.addEventListener('change', () => { keep(); paint(); });
+  form.addEventListener('change', () => { startClock(); keep(); paint(); });
   form.addEventListener('submit', (e) => { e.preventDefault(); if (i < qs.length - 1) go(i + 1); else submit(); });
   // Back from the results gate restores this page from memory, with the old "sent" state.
   addEventListener('pageshow', (e) => { if (e.persisted) { sent = false; tick(); } });
 
-  const mins = Number(form.dataset.minutes);
-  const LATER = new Set();
+  const mins = Number(form.dataset.minutes); const LATER = new Set(); let off = null;
+  const left = () => Math.max(0, Math.ceil((saved.end - Date.now()) / 1000));
+  const show = (s) => { time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; time.classList.toggle('low', s < 300); };
   function tick() {
     if (!saved.end || saved.untimed || sent) return;
-    const s = Math.max(0, Math.ceil((saved.end - Date.now()) / 1000));
-    time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; time.classList.toggle('low', s < 300);
+    const s = left(); show(s);
     for (const [at, msg] of [[300, 'Five minutes left.'], [60, 'One minute left.']]) if (s <= at && s > 0 && !LATER.has(at)) { LATER.add(at); live.textContent = msg; }
     if (!s) { clearInterval(timer); timeUp(); }
   }
+  // The clock starts with the first answer, not with the page, so reading the overview first costs nothing.
+  function startClock() {
+    if (!mins || saved.untimed || saved.end) return;
+    saved.end = Date.now() + mins * 60000; keep(); tick(); timer = setInterval(tick, 1000);
+  }
+  function restart() { try { sessionStorage.removeItem(KEY); } catch { /* storage blocked */ } form.reset(); location.reload(); }
   function timeUp() {
     if (form.querySelector('.timeup')) return;
     const box = el('div', 'timeup'); box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', 'Time is up'); box.tabIndex = -1;
     box.append(el('p', '', 'Time is up. On the real test you would stop here.'));
-    const row = el('div', 'cta-row'); row.append(btn('Mark it now', 'yellow', () => { sent = true; keep(); form.submit(); }), btn('Keep going without a clock', 'ghost', () => { untime(); box.remove(); go(i); })); box.append(row); form.prepend(box); box.focus();
+    const row = el('div', 'cta-row'); row.append(btn('Mark it now', 'yellow', () => { sent = true; keep(); form.submit(); }), btn('Keep going without a clock', 'ghost', () => { untime(); box.remove(); go(i); }), btn('Start again', 'ghost', restart)); box.append(row); form.prepend(box); box.focus();
   }
-  function untime() { saved.untimed = true; saved.end = null; time.textContent = ''; clearInterval(timer); keep(); }
+  function untime() { saved.untimed = true; saved.end = null; time.textContent = ''; off?.remove(); clearInterval(timer); keep(); }
   if (mins && !saved.untimed) {
-    saved.end ??= Date.now() + mins * 60000; keep();
-    const off = btn('Turn off the clock', 'ghost', () => { untime(); off.remove(); }); bar.append(off);
-    tick(); timer = setInterval(tick, 1000);
+    off = btn('Turn off the clock', 'ghost', untime); bar.append(off);
+    if (saved.end) { tick(); timer = setInterval(tick, 1000); } else show(mins * 60);
   }
   go(saved.i || 0, false);
 })();

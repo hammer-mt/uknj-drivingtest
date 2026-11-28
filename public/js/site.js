@@ -1,7 +1,8 @@
 /* Progressive touches only. Every page works without this file. */
 (() => {
-  // The test has been marked, so the saved answers are no longer needed.
-  if (document.body.classList.contains('done')) { try { Object.keys(sessionStorage).filter((k) => k.startsWith('dtf:')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked */ } }
+  // This test has been marked, so its saved answers are no longer needed. Other tests left half done keep theirs.
+  const marked = document.querySelector('[data-marked]');
+  if (marked) { try { Object.keys(sessionStorage).filter((k) => k.startsWith(`dtf:${marked.dataset.marked}/`)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked */ } }
 
   // Home page picker
   const p = document.getElementById('picker');

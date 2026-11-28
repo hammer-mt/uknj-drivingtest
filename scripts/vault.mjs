@@ -1,6 +1,7 @@
 // The repository is public, so paid content is committed only as an encrypted bundle.
 //   node scripts/vault.mjs seal [--wip] [--allow-delete]   content/ -> content.vault (after editing content)
-//   node scripts/vault.mjs open [--force]                  content.vault -> content/ (fresh clone, CI, deploy)
+//   node scripts/vault.mjs open [--force]                  content.vault -> content/ (fresh clone, deploy). --force sets unsealed work
+//                                                          aside in content.bak-<time> instead of stopping
 //   node scripts/vault.mjs keygen                          print a new key
 // Key: CONTENT_KEY, 64 hex characters. AES-256-GCM over a gzipped JSON map of path -> text.
 import fs from 'node:fs';
@@ -35,11 +36,20 @@ export function readVault() {
   let o = MAGIC.length; const iv = b.subarray(o, o += 12); const tag = b.subarray(o, o += 16);
   const d = crypto.createDecipheriv('aes-256-gcm', key(), iv);
   d.setAAD(MAGIC); d.setAuthTag(tag);
-  return { map: JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(o)), d.final()])).toString('utf8')), hash: sha(b) };
+  const hash = sha(b);
+  let text = zlib.gunzipSync(Buffer.concat([d.update(b.subarray(o)), d.final()])).toString('utf8');
+  const map = JSON.parse(text); text = null;
+  return { map, hash };
 }
-const digest = (map) => sha(JSON.stringify(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1))));
+// Hashed entry by entry: one big string of everything would need as much memory again.
+const digest = (map) => { const h = crypto.createHash('sha256'); for (const k of Object.keys(map).sort()) { h.update(k); h.update('\0'); h.update(String(map[k])); h.update('\0'); } return h.digest('hex'); };
 export const vaultHash = () => sha(fs.readFileSync(FILE));
 export function stamp() { try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')); } catch { return null; } }
+// Anything in content/ that the vault did not put there: new files, files of other kinds, and JSON that does not parse.
+function strays(known) {
+  const out = []; (function go(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) go(p); else if (p !== STAMP && !known.has(rel(p))) out.push(rel(p)); } })(DIR);
+  return out;
+}
 export function localMap() { const m = {}; for (const f of walk(DIR)) { try { m[rel(f)] = canon(fs.readFileSync(f, 'utf8')); } catch { m[rel(f)] = null; } } return m; }
 
 export function seal({ wip = false, allowDelete = false } = {}) {
@@ -54,24 +64,31 @@ export function seal({ wip = false, allowDelete = false } = {}) {
   const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key(), iv); c.setAAD(MAGIC);
   const body = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(map)), { level: 9 })), c.final()]);
   const tmp = `${FILE}.tmp`; fs.writeFileSync(tmp, Buffer.concat([MAGIC, iv, c.getAuthTag(), body])); fs.renameSync(tmp, FILE);
-  fs.writeFileSync(STAMP, JSON.stringify({ vault: vaultHash(), content: digest(map) }));
+  fs.writeFileSync(STAMP, JSON.stringify({ vault: vaultHash(), content: digest(map), files: Object.keys(map) }));
   return Object.keys(map).length;
 }
 
-// Unpacks beside content/ and swaps it in whole. Local edits that were never sealed are protected unless force is set.
+// Unpacks beside content/ and swaps it in whole. Work that was never sealed stops it, or with force is moved aside, never deleted.
 export function open({ force = false } = {}) {
-  const { map, hash } = readVault(); const local = localMap(); const st = stamp();
-  const edited = Object.keys(local).length && (!st || digest(Object.fromEntries(Object.entries(local).filter(([, v]) => v != null))) !== st.content) && digest(local) !== digest(map);
-  if (edited && !force) throw new Error('content/ has changes that are not in the vault. Seal them, or pass --force to discard them.');
+  const { map, hash } = readVault(); const st = stamp(); const here = fs.existsSync(DIR);
+  let edited = false;
+  if (here) {
+    const local = localMap(); const broken = Object.values(local).some((v) => v == null); const now = broken ? null : digest(local);
+    edited = broken || strays(new Set([...Object.keys(map), ...Object.keys(local).filter((k) => st?.files?.includes(k))])).length > 0 || (now !== st?.content && now !== digest(map) && Object.keys(local).length > 0);
+  }
+  if (edited && !force) throw new Error('content/ has changes that are not in the vault. Seal them, or pass --force to set them aside.');
   const next = `${DIR}.next`; fs.rmSync(next, { recursive: true, force: true });
-  for (const [k, text] of Object.entries(map)) {
+  const sum = digest(map); const files = Object.keys(map);
+  for (const k of files) {
     const f = path.resolve(next, k);
     if (!f.startsWith(next + path.sep)) throw new Error(`unsafe path ${k}`);
-    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(JSON.parse(text), null, 1) + '\n');
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(JSON.parse(map[k]), null, 1) + '\n'); map[k] = null;
   }
-  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ vault: hash, content: digest(map) }));
-  fs.rmSync(DIR, { recursive: true, force: true }); fs.renameSync(next, DIR);
-  return Object.keys(map).length;
+  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ vault: hash, content: sum, files }));
+  if (edited) { const bak = `${DIR}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`; fs.renameSync(DIR, bak); console.warn(`your unsealed content/ is in ${path.basename(bak)}`); }
+  else fs.rmSync(DIR, { recursive: true, force: true });
+  fs.renameSync(next, DIR);
+  return files.length;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

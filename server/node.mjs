@@ -5,6 +5,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { config, configProblems } from '../site.config.mjs';
+import { buildInfo } from '../lib/buildinfo.mjs';
 import { createApp, security } from './app.mjs';
 import { fileStore } from './store.mjs';
 
@@ -24,6 +25,9 @@ export function createServer({ store = fileStore(path.resolve(ROOT, config.dataD
   const app = createApp({ store, waitUntil: (p) => { pending.add(p); p.finally(() => pending.delete(p)); } });
   const dynamic = /^\/(practice|results|guide|test|api|account|restore|email)(\/|$)/;
   const canonicalHost = new URL(config.siteUrl).host;
+  // The address the visitor typed. Behind a reverse proxy, Host is often the proxy's own name for us, so only X-Forwarded-Host counts.
+  const bare = (h) => String(h).split(',').at(-1).trim().toLowerCase().replace(/:(80|443)$/, '');
+  const visitedHost = (req) => { const h = config.trustProxy === 'xff' ? req.headers['x-forwarded-host'] : req.headers.host; return h ? bare(h) : null; };
 
   function serveStatic(req, res, pathname) {
     let rel;
@@ -64,7 +68,8 @@ export function createServer({ store = fileStore(path.resolve(ROOT, config.dataD
       const url = new URL(config.siteUrl + '/' + String(req.url).replace(/^[\/\\]+/, ''));
       if (url.origin !== config.siteUrl) { res.writeHead(400); return res.end(); }
       // Forms and cookies belong to one host, so every other host is sent there before anyone starts a test.
-      if (config.isProduction && url.pathname !== '/api/health' && req.headers.host && req.headers.host !== canonicalHost && (req.method === 'GET' || req.method === 'HEAD')) { res.writeHead(301, { Location: config.siteUrl + url.pathname + url.search }); return res.end(); }
+      const host = visitedHost(req);
+      if (config.isProduction && url.pathname !== '/api/health' && host && host !== bare(canonicalHost) && (req.method === 'GET' || req.method === 'HEAD')) { res.writeHead(302, { Location: config.siteUrl + url.pathname + url.search, 'Cache-Control': 'no-store' }); return res.end(); }
       if (!dynamic.test(url.pathname)) {
         if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
         return serveStatic(req, res, url.pathname);
@@ -91,13 +96,24 @@ export function createServer({ store = fileStore(path.resolve(ROOT, config.dataD
   return server;
 }
 
+// Static pages carry the price and the list of states they were built with. Running with other values would show one price and charge another.
+export function buildProblems(dist = DIST) {
+  let b; try { b = JSON.parse(fs.readFileSync(path.join(dist, 'build.json'), 'utf8')); } catch { return ['dist/build.json is missing; run npm run build']; }
+  const now = buildInfo();
+  return Object.keys(now).filter((k) => JSON.stringify(b[k]) !== JSON.stringify(now[k])).map((k) => `${k} was ${JSON.stringify(b[k])} when the pages were built and is ${JSON.stringify(now[k])} now; build and run with the same settings`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const problems = configProblems();
+  const problems = [...configProblems(), ...(config.isProduction ? buildProblems() : [])];
   if (problems.length) { for (const p of problems) console.error(`config: ${p}`); process.exit(1); }
   const port = Number(process.env.PORT || 8080);
   const server = createServer();
   server.listen(port, () => console.log(`http://localhost:${port}`));
-  // Let mail and webhook work that was promised to a visitor finish before exiting.
+  // Let requests in progress finish, then the mail and webhook work promised to them, before exiting.
   let stopping = false;
-  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { if (stopping) return; stopping = true; server.close(); server.closeIdleConnections?.(); await Promise.race([Promise.allSettled([...server.pending]), new Promise((r) => setTimeout(r, 8000))]); process.exit(0); });
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, async () => { if (stopping) return; stopping = true; await shutdown(server); process.exit(0); });
+}
+export async function shutdown(server, ms = 8000) {
+  const drained = (async () => { const closed = new Promise((r) => server.close(r)); const idle = setInterval(() => server.closeIdleConnections(), 100); await closed; clearInterval(idle); while (server.pending.size) await Promise.allSettled([...server.pending]); })();
+  await Promise.race([drained, new Promise((r) => setTimeout(r, ms).unref?.())]);
 }
