@@ -105,14 +105,16 @@ async function recordPurchase(store, s) {
   if (!state || !segment || (s.payment_status !== 'paid' && s.payment_status !== 'no_payment_required')) return { row: null, created: false };
   const key = `purchase/${s.id}`; const email = normalizeEmail(s.customer_details?.email || s.customer_email || ''); const h = email ? hashEmail(email) : null;
   if (h) await store.set(`buyer/${h}/${s.id}`, { id: s.id });
+  // The test that led here is kept with the purchase, because unbought ones are cleared in time. A convenience: it comes after the row,
+  // a retry makes up for a failure, and neither stands between a payer and the guide.
+  const keep = async (row) => { try { const a = row.attempts[0] ? await store.get(`attempt/${row.attempts[0]}`) : null; if (a) await store.add(`pa/${row.id}/${String(Date.parse(a.at)).padStart(13, '0')}-${a.id}`, a); } catch (e) { console.error('attempt not kept', e.message); } };
   const existing = await store.get(key);
-  if (existing) return { row: existing, created: false };
+  if (existing) { await keep(existing); return { row: existing, created: false }; }
   let duplicateOf = null;
   if (h) for (const k of await store.list(`buyer/${h}/`)) { const other = await store.get(`purchase/${k.split('/').pop()}`); if (other && other.id !== s.id && other.state === state && other.segment === segment && await live(store, other) && (!duplicateOf || !other.duplicateOf)) duplicateOf = other.id; }
   const row = { id: s.id, state, segment, email, attempts: s.metadata?.attempt ? [s.metadata.attempt] : [], amount: s.amount_total ?? null, currency: s.currency ?? null, livemode: s.livemode === true, duplicateOf, paymentIntent: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null, createdAt: new Date().toISOString() };
-  const a = row.attempts.length ? await store.get(`attempt/${row.attempts[0]}`) : null;
-  if (a) await store.set(`pa/${s.id}/${String(Date.parse(a.at)).padStart(13, '0')}-${a.id}`, a); // kept with the purchase, because unbought attempts are cleared in time
   await store.set(key, row);
+  await keep(row);
   return { row, created: true };
 }
 const claimLink = (base, h, minutes = 30) => `${base}/api/restore/claim?token=${sign('m', { h }, minutes * 60)}`;
@@ -194,31 +196,35 @@ const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s 
 
 export function createApp({ store, waitUntil = () => {}, log = console }) {
   let swept = ''; // the day this instance last saw the clean-up done
-  // Saved once per id. On sensitive pages only the day is kept, so that a time cannot be matched to an email.
-  async function saveAttempt(page, g, id = attemptId()) {
-    const now = new Date().toISOString();
-    const a = { id, state: page.state.slug, segment: page.segment.slug, at: isPrivateTopic(page) ? `${now.slice(0, 10)}T00:00:00.000Z` : now, kind: 'free', ...g };
+  // Saved once per id. On sensitive pages only the day is kept, so that a time cannot be matched to an email. The milliseconds then count
+  // this browser's tests that day, which keeps their order in every copy.
+  async function saveAttempt(page, g, cookies, id = attemptId()) {
+    const now = new Date().toISOString(); let at = now;
+    if (isPrivateTopic(page)) {
+      const before = await Promise.all(myAttempts(cookies).map((x) => store.get(`attempt/${x}`))); const today_ = now.slice(0, 10);
+      const n = Math.max(-1, ...before.filter((x) => x?.at.startsWith(`${today_}T00:00:00.`)).map((x) => Number(x.at.slice(20, 23)))) + 1;
+      at = `${today_}T00:00:00.${String(Math.min(n, 999)).padStart(3, '0')}Z`;
+    }
+    const a = { id, state: page.state.slug, segment: page.segment.slug, at, kind: 'free', ...g };
     return { a, created: await store.add(`attempt/${id}`, a) };
   }
   // Put an attempt under the buyer's purchase so the guide is the same on every device. The key is the attempt's own, so doing it twice
   // changes nothing. The purchase already says which page this is about, so the real time is kept here.
   const attach = (buy, a, at = a.at) => store.set(`pa/${buy.id}/${String(Date.parse(at)).padStart(13, '0')}-${a.id}`, { ...a, at });
-  // Everything this browser has taken on the pages these purchases cover, oldest first: [purchase, attempt, time]. Sensitive pages keep only
-  // the day, so their order is kept in milliseconds.
-  async function mine(rows, cookies) {
+  // What this browser has taken on the pages these purchases cover and that is not with its purchase yet: [purchase, attempt].
+  async function loose(rows, cookies) {
     if (!rows.length) return [];
-    const out = []; const ids = [...myAttempts(cookies)].reverse();
-    for (const [i, id] of ids.entries()) { const a = await store.get(`attempt/${id}`); const buy = a && rows.find((r) => r.state === a.state && r.segment === a.segment); if (buy) out.push([buy, a, a.at.endsWith('T00:00:00.000Z') ? new Date(Date.parse(a.at) + i + 1).toISOString() : a.at]); }
-    return out;
+    const list = (await Promise.all(myAttempts(cookies).map((id) => store.get(`attempt/${id}`)))).map((a) => [a && rows.find((r) => r.state === a.state && r.segment === a.segment), a]).filter(([b]) => b);
+    const kept = (await Promise.all([...new Set(list.map(([b]) => b.id))].map((id) => store.list(`pa/${id}/`)))).flat();
+    return list.filter(([, a]) => !kept.some((k) => k.endsWith(a.id)));
   }
-  // Those of them that are not with their purchase yet.
-  async function loose(rows, cookies) { const list = await mine(rows, cookies); const kept = await Promise.all([...new Set(list.map(([b]) => b.id))].map((id) => store.list(`pa/${id}/`))); return list.filter(([, a]) => !kept.flat().some((k) => k.endsWith(a.id))); }
   // Access never depends on this, so a failure is only logged.
-  async function attachMine(rows, cookies) { try { for (const [b, a, at] of await loose(rows, cookies)) await attach(b, a, at); } catch (e) { log.error('attach failed', e.message); } }
+  async function attachMine(rows, cookies) { try { for (const [b, a] of await loose(rows, cookies)) await attach(b, a); } catch (e) { log.error('attach failed', e.message); } }
   async function pageAttempts(page, rows, cookies) {
     const keys = (await Promise.all(rows.map((r) => store.list(`pa/${r.id}/`)))).flat().sort((a, b) => a.split('/').pop().localeCompare(b.split('/').pop())).slice(-80);
     const ids = [...new Set([...[...myAttempts(cookies)].reverse(), ...rows.flatMap((r) => r.attempts || [])])]; // oldest first, for attempts that share a date
-    const all = (await Promise.all([...ids.map((id) => store.get(`attempt/${id}`)), ...keys.map((k) => store.get(k))])).filter(Boolean);
+    const read = (k) => store.get(k).catch((e) => { log.error(`unreadable ${k}`, e.message); return null; }); // one bad record must not close the guide
+    const all = (await Promise.all([...ids.map((id) => read(`attempt/${id}`)), ...keys.map(read)])).filter(Boolean);
     return [...new Map(all.map((a) => [a.id, a])).values()]; // the purchase's copy, which has the real time, wins; places stay in the order taken
   }
 
@@ -277,7 +283,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         const g = grade(qs, answers, form.exam);
         const reader = verify('r', cookies.dtr); const others = pendingTests(cookies).filter((x) => !(x.s === page.state.slug && x.g === page.segment.slug));
         if ((reader && allow('reader', reader.n || 'old', 60, DAY * 1000)) || buy) {
-          const { a } = await saveAttempt(page, g);
+          const { a } = await saveAttempt(page, g, cookies);
           if (buy) await attach(buy, a, new Date().toISOString());
           return redirect(`/results/${a.id}/`, [attemptCookie(cookies, { taken: [a.id] }), pendingCookie(others)]);
         }
@@ -307,7 +313,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         // One email opens every test waiting in this browser. Each is saved once, however often the form is sent.
         const fresh = []; const owned = await ownedPurchases(store, cookies);
         for (const t of all) {
-          const { a, created } = await saveAttempt(t.page, t.g, t.id);
+          const { a, created } = await saveAttempt(t.page, t.g, cookies, t.id);
           if (!created) continue;
           const buy = forPage(owned, t.page)[0]; if (buy) await attach(buy, a, new Date().toISOString());
           fresh.push({ ...t, a });
@@ -485,7 +491,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         const owned = await ownedPurchases(store, cookies);
         const rows = owned.map((p) => ({ ...p, page: getPage(p.state, p.segment) }));
         const keys = new Set();
-        return html(renderAccountPage(rows.filter((p) => { const k = `${p.state}/${p.segment}`; return p.page && !keys.has(k) && keys.add(k); }), rows.filter((p) => !p.page).length, (await loose(owned, cookies)).length));
+        return html(renderAccountPage(rows.filter((p) => { const k = `${p.state}/${p.segment}`; return p.page && !keys.has(k) && keys.add(k); }), rows.filter((p) => !p.page).length, (await loose(owned, cookies).catch((e) => { log.error(e.message); return []; })).length));
       }
       // The link that opens a purchase can be forwarded, so this browser's own tests join it only when the reader says so.
       if (path === '/api/attach' && method === 'POST') {
@@ -527,9 +533,10 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
           // Someone asked to be deleted. A "stopped" choice stays, without the address, so that a mistyped one is not mailed again. Purchases
           // stay for the accounts; the reply says how many there are. Sensitive tests are not tied to an address, so they go with the sweep.
           const e = asEmail(); if (!validEmail(e)) return json({ error: 'email required' }, 400); const h = hashEmail(e); let n = 0; let unlinked = false;
-          const c = await store.get(`consent/${h}`); let listTold = null;
-          if (c?.sent && c.status !== 'stopped') { try { await forwardLead({ email: normalizeEmail(e), confirmed: false, unsubscribed: true }); listTold = true; } catch (x) { log.error(x.message); return json({ error: 'the study-tips service could not be told; nothing was deleted, try again' }, 502); } }
-          for (const k of await store.list(`lead/${h}/`)) { const l = await store.get(k); if (l?.a) { await store.del(`attempt/${l.a}`); n++; } if (k.endsWith('/private')) unlinked = true; await store.del(k); n++; }
+          const c = await store.get(`consent/${h}`); let listTold = null; const leadKeys = await store.list(`lead/${h}/`); const asked = (await Promise.all(leadKeys.map((k) => store.get(k)))).some((l) => l?.asked);
+          // Told to the list if it can have heard of the address: confirmed, or passed on unconfirmed because email was not set up.
+          if (config.leadsWebhookUrl && (c?.sent || asked)) { try { await forwardLead({ email: normalizeEmail(e), confirmed: false, unsubscribed: true }); listTold = true; } catch (x) { log.error(x.message); return json({ error: 'the study-tips service could not be told; nothing was deleted, try again' }, 502); } }
+          for (const k of leadKeys) { const l = await store.get(k); if (l?.a) { await store.del(`attempt/${l.a}`); n++; } if (k.endsWith('/private')) unlinked = true; await store.del(k); n++; }
           for (const k of (await store.list('mail/')).filter((x) => x.includes(`/${h}/`))) { await store.del(k); n++; }
           if (c) { n++; if (c.status === 'stopped') await store.set(`consent/${h}`, { status: 'stopped', at: c.at, sent: Boolean(c.sent) }); else await store.del(`consent/${h}`); }
           return json({ deleted: n, purchasesKept: (await store.list(`buyer/${h}/`)).length, ...(listTold ? { studyTipsServiceTold: true } : {}), ...(unlinked ? { note: `a sensitive test taken with this address is not tied to it and is deleted within ${KEEP_ATTEMPTS} days` } : {}) });

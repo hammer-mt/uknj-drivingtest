@@ -51,7 +51,7 @@ export function stamp() { try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')
 // Files in content/ that the vault did not put there (stray), and personal files that are not content at all (aside).
 function others(known) {
   const stray = []; const aside = [];
-  (function go(d, mine) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (p === STAMP || OS_JUNK.test(e.name)) continue; const own = mine || NOT_CONTENT.test(e.name); if (e.isDirectory()) go(p, own); else if (own) aside.push(rel(p)); else if (!known.has(rel(p))) stray.push(rel(p)); } })(DIR, false);
+  (function go(d, mine) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (p === STAMP || OS_JUNK.test(e.name) || e.isSymbolicLink()) continue; const own = mine || NOT_CONTENT.test(e.name); if (e.isDirectory()) go(p, own); else if (own) aside.push(rel(p)); else if (!known.has(rel(p))) stray.push(rel(p)); } })(DIR, false);
   return { stray, aside };
 }
 export function localMap() { const m = {}; for (const f of walk(DIR)) { try { m[rel(f)] = canon(fs.readFileSync(f, 'utf8')); } catch { m[rel(f)] = null; } } return m; }
@@ -78,12 +78,12 @@ export function seal({ wip = false, allowDelete = false, overNewer = false } = {
 // Only content/ that is exactly as an earlier "open" left it may be replaced without asking.
 export function open({ force = false } = {}) {
   const { map, hash } = readVault(); const st = stamp(); const here = fs.existsSync(DIR);
-  let edited = false; let why = ''; let aside = [];
+  let edited = false; let why = ''; let aside = []; let same = false;
   if (here) {
     const local = localMap(); const broken = Object.keys(local).some((k) => local[k] == null);
     const o = others(new Set([...Object.keys(map), ...Object.keys(local).filter((k) => st?.files?.includes(k))])); aside = o.aside;
     const now = broken ? null : digest(local); const clean = now && (now === digest(map) || (st?.by === 'open' && now === st.content) || !Object.keys(local).length);
-    edited = o.stray.length > 0 || !clean;
+    edited = o.stray.length > 0 || !clean; same = now === digest(map) && !o.stray.length;
     const other = o.stray.filter((f) => !f.endsWith('.json'));
     why = clean && other.length === o.stray.length ? `content/ holds files that do not belong there (${other.slice(0, 3).join(', ')}). Move them out, or pass --force to set them aside.`
       : st?.vault === hash ? 'content/ has changes that are not in the vault. Seal them, or pass --force to set them aside.'
@@ -97,9 +97,10 @@ export function open({ force = false } = {}) {
     if (!f.startsWith(next + path.sep)) throw new Error(`unsafe path ${k}`);
     fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(JSON.parse(map[k]), null, 1) + '\n'); map[k] = null;
   }
-  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ by: 'open', vault: hash, content: sum, files }));
+  fs.writeFileSync(path.join(next, '.vault'), JSON.stringify({ by: same && st?.by === 'seal' ? 'seal' : 'open', vault: hash, content: sum, files }));
   for (const k of aside) { const to = path.join(next, k); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(DIR, k), to); }
-  if (edited) { const bak = `${DIR}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`; fs.renameSync(DIR, bak); console.warn(`your unsealed content/ is in ${path.basename(bak)}`); }
+  // What was sealed here may not be committed anywhere, so the mark stays until another vault has been opened over it.
+  if (edited || (force && here && !same && Object.keys(localMap()).length)) { const bak = `${DIR}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`; fs.renameSync(DIR, bak); console.warn(`your unsealed content/ is in ${path.basename(bak)}`); }
   else fs.rmSync(DIR, { recursive: true, force: true });
   fs.renameSync(next, DIR);
   return files.length;
