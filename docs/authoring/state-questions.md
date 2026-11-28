@@ -34,3 +34,6 @@ Rules:
 - Every number must match the corrected dossier or a source you cite.
 
 Run `node scripts/validate.mjs qstate <slug>` and fix until it passes. Do not touch any other file. Keep downloads out of the repo.
+
+**Blocked sites.** Do not get around a block. If a site refuses automated access (403, bot wall, robots.txt, rate limit), do not change the user agent, use an archive, mirror or
+proxy, or probe undocumented APIs. Use another official source you may read, or leave the field null and list it in `unverified`. If a tool call is denied, do not retry it another way.

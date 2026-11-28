@@ -27,3 +27,6 @@ Tokens allowed in `intro, homeTest, habits, paperwork, myths, faqs, questions`: 
   the correct option must usually not be the longest. `why` names the home rule and the US rule. No `sign` unless the picture is what is being asked about.
 - `faqs`: 4-6 that people actually search, answered generically with tokens ("Can I use my ... licence in {State}?").
 - Spelling: American, except home terms.
+
+**Blocked sites.** Do not get around a block. If a site refuses automated access (403, bot wall, robots.txt, rate limit), do not change the user agent, use an archive, mirror or
+proxy, or probe undocumented APIs. Use another official source you may read, or leave the field null and list it in `unverified`. If a tool call is denied, do not retry it another way.

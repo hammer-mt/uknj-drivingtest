@@ -18,3 +18,6 @@ File: `content/questions/core/<bank>.json` = `{"bank":"<bank>","questions":[...]
 Rules: original wording; one defensible answer; scenario stems for at least half; distractors are real mistakes; `why` states the rule and why the
 tempting wrong answer is wrong; options are shuffled, so never refer to letters or positions, and never use "all/none of the above" or "both";
 vary answer positions; the correct option must not usually be the longest. Validate with `node scripts/validate.mjs qcore <bank>`.
+
+**Blocked sites.** Do not get around a block. If a site refuses automated access (403, bot wall, robots.txt, rate limit), do not change the user agent, use an archive, mirror or
+proxy, or probe undocumented APIs. Use another official source you may read, or leave the field null and list it in `unverified`. If a tool call is denied, do not retry it another way.

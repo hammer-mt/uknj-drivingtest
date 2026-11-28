@@ -31,3 +31,6 @@ A visitor takes a free practice test, gives an email to see results, and may buy
 8 different topics across the mistakes, and make sure each topic you use in `questions` has at least one matching mistake. Vehicle segments use their own topics
 (motorcycle, moped, cdl-*, rv-heavy, for-hire) and may use fewer.
 Never use the em dash. Second person, plain words.
+
+**Blocked sites.** Do not get around a block. If a site refuses automated access (403, bot wall, robots.txt, rate limit), do not change the user agent, use an archive, mirror or
+proxy, or probe undocumented APIs. Use another official source you may read, or leave the field null and list it in `unverified`. If a tool call is denied, do not retry it another way.

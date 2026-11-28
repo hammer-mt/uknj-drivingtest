@@ -48,3 +48,6 @@ A wrong number costs a reader a failed test or a traffic stop. A blank field cos
 
 Write `content/states/<slug>.json`, then run `node scripts/validate.mjs state <slug>` and fix until it passes.
 Keep downloads in your own scratch directory, never in the repo. Do not touch any other file.
+
+**Blocked sites.** Do not get around a block. If a site refuses automated access (403, bot wall, robots.txt, rate limit), do not change the user agent, use an archive, mirror or
+proxy, or probe undocumented APIs. Use another official source you may read, or leave the field null and list it in `unverified`. If a tool call is denied, do not retry it another way.
