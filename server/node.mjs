@@ -16,7 +16,7 @@ const COMPRESS = new Set(['.html', '.css', '.js', '.svg', '.json', '.xml', '.txt
 export function createServer({ store = fileStore(path.resolve(ROOT, config.dataDir)), dist = DIST } = {}) {
   const pending = new Set();
   const app = createApp({ store, waitUntil: (p) => { pending.add(p); p.finally(() => pending.delete(p)); } });
-  const dynamic = /^\/(guide|test|api|account|restore)(\/|$)/;
+  const dynamic = /^\/(practice|results|guide|test|api|account|restore)(\/|$)/;
 
   function serveStatic(req, res, pathname) {
     let rel;

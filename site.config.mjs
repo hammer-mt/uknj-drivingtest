@@ -8,8 +8,9 @@ export const config = {
   siteUrl: trim(env.SITE_URL || env.URL || 'http://localhost:8080'),
   supportEmail: env.SUPPORT_EMAIL || '',
   operator: env.OPERATOR_NAME || env.SITE_NAME || 'Driving Test Guides',
-  priceCents: Number(env.TEST_PRICE_CENTS || 999),
-  currency: (env.TEST_CURRENCY || 'usd').toLowerCase(),
+  // What the guide plus unlimited retakes costs. The first practice test is free.
+  priceCents: Number(env.GUIDE_PRICE_CENTS || 1499),
+  currency: (env.GUIDE_CURRENCY || 'usd').toLowerCase(),
   // Optional: charge against a fixed Stripe Price instead of an inline amount.
   stripePriceId: env.STRIPE_PRICE_ID || '',
   stripeKey: env.STRIPE_SECRET_KEY || '',

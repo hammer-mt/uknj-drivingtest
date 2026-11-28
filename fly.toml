@@ -3,6 +3,11 @@ primary_region = "ewr"
 
 [build]
 
+# Leads, attempts and purchases are files here. Create it once: fly volumes create data --size 1
+[mounts]
+  source = "data"
+  destination = "/data"
+
 [http_service]
   internal_port = 8080
   force_https = true
@@ -11,8 +16,8 @@ primary_region = "ewr"
   min_machines_running = 0
 
 [[http_service.checks]]
-  grace_period = "5s"
+  grace_period = "60s"
   interval = "30s"
   method = "GET"
-  path = "/"
+  path = "/api/health"
   timeout = "5s"

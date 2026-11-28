@@ -27,8 +27,7 @@ function write(url, html, group) {
 const t0 = Date.now();
 const all = [...pages.allPages()];
 for (const p of all) { write(p.path, renderLanding(p), p.state.slug); n++; }
-for (const s of content.states()) write(`/${s.slug}/`, hubs.renderStateHub(s), 'hubs');
-const segSlugs = [...new Set(all.map((p) => p.segment.slug))];
+const segSlugs = [...new Set(all.filter((p) => !p.general).map((p) => p.segment.slug))];
 for (const s of segSlugs) write(`/guides/${s}/`, hubs.renderSegmentHub(s), 'hubs');
 write('/', hubs.renderHome({ pages: n }), 'hubs');
 write('/states/', hubs.renderStates(), 'hubs'); write('/guides/', hubs.renderGuides(), 'hubs');
@@ -39,6 +38,6 @@ const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const lastmod = (g) => { const s = content.state(g); return s ? s.verification.secondPass || s.verification.researched : null; };
 for (const [g, list] of Object.entries(urls)) write(`/sitemaps/${g}.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${list.map((u) => `<url><loc>${xml(config.siteUrl + u)}</loc>${lastmod(g) ? `<lastmod>${lastmod(g)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
 write('/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(urls).map((g) => `<sitemap><loc>${config.siteUrl}/sitemaps/${g}.xml</loc></sitemap>`).join('\n')}\n</sitemapindex>\n`);
-write('/robots.txt', `User-agent: *\nDisallow: /api/\nDisallow: /test/\nDisallow: /guide/\nDisallow: /account\nDisallow: /restore\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
-console.log(`${n} guide pages, ${content.states().length} state hubs, ${segSlugs.length} segment hubs, ${(bytes / 1e6).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+write('/robots.txt', `User-agent: *\nDisallow: /api/\nDisallow: /test/\nDisallow: /guide/\nDisallow: /results/\nDisallow: /account\nDisallow: /restore\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
+console.log(`${n} guide pages, ${segSlugs.length} segment hubs, ${(bytes / 1e6).toFixed(0)} MB in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 if (config.isProduction && config.siteUrl.startsWith('http://localhost')) { console.error('SITE_URL is not set'); process.exit(1); }

@@ -3,8 +3,11 @@
 import crypto from 'node:crypto';
 import { config, priceLabel } from '../site.config.mjs';
 import { getPage } from '../lib/pages.mjs';
-import { buildPool } from '../lib/mocktest.mjs';
+import { buildPool, freeForm, grade, examSpec } from '../lib/mocktest.mjs';
 import { renderGuidePage } from '../lib/guide.mjs';
+import { computeStats } from '../lib/stats.mjs';
+import { renderPracticePage, renderGatePage, renderResultsPage } from '../lib/practice.mjs';
+import { optionalNote } from '../lib/landing.mjs';
 import { renderTestPage, renderAccountPage, renderRestorePage, renderMessagePage } from '../lib/appviews.mjs';
 import { sign, verify, parseCookies, cookie, DAY, hashEmail, normalizeEmail, validEmail } from './session.mjs';
 import { stripeReady, createCheckout, getCheckout, verifyWebhook } from './stripe.mjs';
@@ -19,6 +22,7 @@ export const SECURITY = {
 };
 
 const html = (body, status = 200, extra = {}) => new Response(body, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', ...PRIVATE, ...SECURITY, ...extra } });
+const publicHtml = (body) => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex', ...SECURITY } });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...PRIVATE, ...SECURITY } });
 function redirect(to, cookies = [], status = 303) {
   const h = new Headers({ Location: to, ...PRIVATE, ...SECURITY });
@@ -68,7 +72,7 @@ async function recordPurchase(store, s) {
   if (existing) return existing; // idempotent, and never resurrects a refunded purchase
   const email = normalizeEmail(s.customer_details?.email || s.customer_email || '');
   const row = {
-    id: s.id, state, segment, email, status: 'paid', amount: s.amount_total ?? null, currency: s.currency ?? null,
+    id: s.id, state, segment, email, status: 'paid', attempt: s.metadata?.attempt || null, amount: s.amount_total ?? null, currency: s.currency ?? null,
     paymentIntent: typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id ?? null,
     createdAt: new Date().toISOString(),
   };
@@ -103,6 +107,12 @@ function buyerCookie(cookies, ids) {
   return cookie('dtb', sign('b', { p }, 365 * DAY), 365 * DAY);
 }
 
+// Attempts this browser has taken. Not a credential for anything except seeing its own results.
+function attemptCookie(cookies, ids) {
+  const a = [...new Set([...ids, ...(verify('t', cookies.dta)?.a || [])])].slice(0, 25);
+  return cookie('dta', sign('t', { a }, 180 * DAY), 180 * DAY);
+}
+
 const csvCell = (v) => {
   let s = String(v ?? '');
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // spreadsheets execute cells that start like formulas
@@ -117,61 +127,107 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
     const cookies = parseCookies(req.headers.get('cookie'));
     const method = req.method === 'HEAD' ? 'GET' : req.method;
     try {
-      // ---- gated guide ---------------------------------------------------------------------
-      let m = path.match(/^\/guide\/([a-z-]+)\/([a-z0-9-]+)$/);
+      // ---- free practice test: public, no answers in the page ------------------------------
+      let m = path.match(/^\/practice\/([a-z-]+)\/([a-z0-9-]+)$/);
       if (m && method === 'GET') {
         const page = getPage(m[1], m[2]);
-        if (!page) return html(renderMessagePage('Guide not found', 'We do not have a guide at that address.'), 404);
-        if (!verify('r', cookies.dtr) && !(await ownedPurchases(store, cookies)).length) return redirect(`/${m[1]}/${m[2]}/#guide`, [], 302);
-        return html(renderGuidePage(page));
+        if (!page) return html(renderMessagePage('Test not found', 'We do not have a practice test at that address.'), 404);
+        return publicHtml(renderPracticePage(page, { stale: url.searchParams.has('stale') }));
       }
 
-      // ---- paid mock test ------------------------------------------------------------------
-      m = path.match(/^\/test\/([a-z-]+)\/([a-z0-9-]+)$/);
-      if (m && method === 'GET') {
-        const page = getPage(m[1], m[2]);
-        if (!page) return html(renderMessagePage('Test not found', 'We do not have a mock test at that address.'), 404);
-        const owned = await ownedPurchases(store, cookies);
-        if (!owned.some((p) => p.state === m[1] && p.segment === m[2])) return redirect(`/${m[1]}/${m[2]}/#test`, [], 302);
-        return html(renderTestPage(page));
-      }
-      m = path.match(/^\/api\/test\/([a-z-]+)\/([a-z0-9-]+)$/);
-      if (m && method === 'GET') {
-        const page = getPage(m[1], m[2]);
-        if (!page) return json({ error: 'not_found' }, 404);
-        const owned = await ownedPurchases(store, cookies);
-        if (!owned.some((p) => p.state === m[1] && p.segment === m[2])) return json({ error: 'payment_required' }, 402);
-        return json(buildPool(page));
+      // ---- marking (free form post, or JSON from a buyer's retake) -------------------------
+      if (path === '/api/attempt' && method === 'POST') {
+        if (!sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
+        if (!allow(`attempt:${ip}`, 40, 10 * 60_000)) return html(renderMessagePage('Too many requests', 'Please wait a few minutes and try again.'), 429);
+        const body = await readBody(req, 60000);
+        const page = body && getPage(String(body.state || ''), String(body.segment || ''));
+        if (!page) return html(renderMessagePage('Test not found', 'We do not have a practice test at that address.'), 404);
+        const key = { state: page.state.slug, segment: page.segment.slug };
+        const id = crypto.randomUUID();
+        if (body.kind === 'full') {
+          const buy = (await ownedPurchases(store, cookies)).find((p) => p.state === key.state && p.segment === key.segment);
+          if (!buy) return json({ error: 'payment_required' }, 402);
+          const answers = body.answers && typeof body.answers === 'object' ? body.answers : {};
+          const qs = buildPool(page).questions.filter((q) => Object.hasOwn(answers, q.id));
+          if (!qs.length || qs.length > 200) return json({ error: 'bad_request' }, 400);
+          const g = grade(qs, answers, examSpec(page));
+          await store.set(`pa/${buy.id}/${id}`, { id, ...key, kind: 'full', at: new Date().toISOString(), ...g });
+          return json({ ok: true, score: g.score, total: g.total });
+        }
+        const form = freeForm(page);
+        if (String(body.v || '') !== form.version) return redirect(`/practice/${key.state}/${key.segment}/?stale=1`);
+        const answers = {};
+        for (const q of form.questions) { const a = body[`q:${q.id}`]; if (typeof a === 'string' && /^[0-3]$/.test(a)) answers[q.id] = Number(a); }
+        const g = grade(form.questions, answers, form.exam);
+        await store.set(`attempt/${id}`, { id, ...key, kind: 'free', at: new Date().toISOString(), ...g });
+        return redirect(`/results/${id}/`, [attemptCookie(cookies, [id])]);
       }
 
-      // ---- email gate ----------------------------------------------------------------------
+      // ---- results: yours if this browser took the test, or the link was emailed to you ----
+      m = path.match(/^\/results\/([0-9a-f-]{36})$/);
+      if (m && method === 'GET') {
+        const id = m[1]; const token = verify('a', url.searchParams.get('t'));
+        const mine = verify('t', cookies.dta)?.a?.includes(id);
+        if (token && token.id === id) return redirect(`/results/${id}/`, [attemptCookie(cookies, [id]), cookie('dtr', sign('r', { e: token.e }, 365 * DAY), 365 * DAY)]);
+        const attempt = mine ? await store.get(`attempt/${id}`) : null;
+        const page = attempt && getPage(attempt.state, attempt.segment);
+        if (!page) return html(renderMessagePage('Results not found', 'These results belong to a different browser, or the link has expired. Use the link in your email, or take the test again.'), 404);
+        const reader = verify('r', cookies.dtr);
+        if (!reader) return html(renderGatePage(page, attempt, { bad: url.searchParams.get('e') === 'email' }));
+        const owned = (await ownedPurchases(store, cookies)).some((p) => p.state === attempt.state && p.segment === attempt.segment);
+        return html(renderResultsPage(page, attempt, computeStats(page, [attempt]), { owned, note: optionalNote(page) }));
+      }
+
+      // ---- email gate on results -----------------------------------------------------------
       if (path === '/api/unlock' && method === 'POST') {
         if (!sameOrigin(req, url)) return json({ error: 'forbidden' }, 403);
         if (!allow(`unlock:${ip}`, 30, 10 * 60_000)) return html(renderMessagePage('Too many requests', 'Please wait a few minutes and try again.'), 429);
         const body = await readBody(req);
-        const page = body && getPage(String(body.state || ''), String(body.segment || ''));
-        if (!page) return html(renderMessagePage('Guide not found', 'We do not have a guide at that address.'), 404);
-        const landing = `/${page.state.slug}/${page.segment.slug}/`;
-        if (body.website) return redirect(landing); // honeypot
-        if (!validEmail(body.email)) return redirect(`${landing}?e=email#guide`);
-        const email = normalizeEmail(body.email);
-        const h = hashEmail(email);
-        const now = new Date().toISOString();
-        const key = `lead/${h}`;
-        const prev = await store.get(key);
-        const marketing = body.marketing === 'on' || body.marketing === true || prev?.marketing === true;
-        const guides = [...new Set([...(prev?.guides || []), purchaseKey(page.state.slug, page.segment.slug)])].slice(-200);
-        await store.set(key, { email, marketing, marketingAt: marketing ? prev?.marketingAt || now : null, firstSeen: prev?.firstSeen || now, lastSeen: now, guides });
+        const id = String(body?.attempt || '');
+        const attempt = /^[0-9a-f-]{36}$/.test(id) && verify('t', cookies.dta)?.a?.includes(id) ? await store.get(`attempt/${id}`) : null;
+        const page = attempt && getPage(attempt.state, attempt.segment);
+        if (!page) return html(renderMessagePage('Results not found', 'These results belong to a different browser. Take the test again to see a score here.'), 404);
+        if (body.website) return redirect(page.path); // honeypot
+        if (!validEmail(body.email)) return redirect(`/results/${id}/?e=email`);
+        const email = normalizeEmail(body.email); const h = hashEmail(email); const now = new Date().toISOString();
+        const prev = await store.get(`lead/${h}`);
+        const marketing = body.marketing === 'on' || prev?.marketing === true;
+        const took = { test: purchaseKey(page.state.slug, page.segment.slug), score: attempt.score, total: attempt.total, pass: attempt.pass, at: attempt.at };
+        await store.set(`lead/${h}`, { email, marketing, marketingAt: marketing ? prev?.marketingAt || now : null, firstSeen: prev?.firstSeen || now, lastSeen: now, tests: [...(prev?.tests || []), took].slice(-50) });
         waitUntil((async () => {
           if (config.leadsWebhookUrl) {
-            await fetch(config.leadsWebhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, marketing, state: page.state.slug, segment: page.segment.slug, at: now, isNew: !prev }), signal: AbortSignal.timeout(8000) })
-              .catch((e) => log.error('lead webhook failed', e.message));
+            const weak = computeStats(page, [attempt])?.weak.slice(0, 3).map((w) => w.name) || [];
+            await fetch(config.leadsWebhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, marketing, ...took, weak, isNew: !prev }), signal: AbortSignal.timeout(8000) }).catch((e) => log.error('lead webhook failed', e.message));
           }
-          if (emailReady() && !prev) {
-            await sendEmail({ to: email, subject: `Your guide: ${page.title}`, text: `Here is your guide:\n${config.siteUrl}${landing}\n\nEnter this email address again on any new device to open it.\n` }).catch((e) => log.error(e.message));
+          if (emailReady()) {
+            const link = `${config.siteUrl}/results/${id}/?t=${sign('a', { id, e: email }, 90 * DAY)}`;
+            await sendEmail({ to: email, subject: `Your results: ${page.testName}`, text: `You scored ${attempt.score} of ${attempt.total}. You needed ${attempt.need}.\n\nSee every question you missed:\n${link}\n` }).catch((e) => log.error(e.message));
           }
         })());
-        return redirect(`/guide/${page.state.slug}/${page.segment.slug}/`, [cookie('dtr', sign('r', { e: email }, 365 * DAY), 365 * DAY)]);
+        return redirect(`/results/${id}/`, [cookie('dtr', sign('r', { e: email }, 365 * DAY), 365 * DAY)]);
+      }
+
+      // ---- paid guide, rearranged around every attempt this buyer has made -----------------
+      m = path.match(/^\/guide\/([a-z-]+)\/([a-z0-9-]+)$/);
+      if (m && method === 'GET') {
+        const page = getPage(m[1], m[2]);
+        if (!page) return html(renderMessagePage('Guide not found', 'We do not have a guide at that address.'), 404);
+        const buys = (await ownedPurchases(store, cookies)).filter((p) => p.state === m[1] && p.segment === m[2]);
+        if (!buys.length) return redirect(`${page.path}#guide`, [], 302);
+        const free = [...new Set([...(verify('t', cookies.dta)?.a || []), ...buys.map((b) => b.attempt).filter(Boolean)])];
+        const paidKeys = (await Promise.all(buys.map((b) => store.list(`pa/${b.id}/`)))).flat().slice(-60);
+        const attempts = await Promise.all([...free.map((id) => store.get(`attempt/${id}`)), ...paidKeys.map((k) => store.get(k))]);
+        return html(renderGuidePage(page, { stats: computeStats(page, attempts.filter(Boolean)), welcome: url.searchParams.has('welcome') }));
+      }
+
+      // ---- paid retakes from the full pool -------------------------------------------------
+      m = path.match(/^(\/api)?\/test\/([a-z-]+)\/([a-z0-9-]+)$/);
+      if (m && method === 'GET') {
+        const page = getPage(m[2], m[3]); const isApi = Boolean(m[1]);
+        if (!page) return isApi ? json({ error: 'not_found' }, 404) : html(renderMessagePage('Test not found', 'We do not have a test at that address.'), 404);
+        const ok = (await ownedPurchases(store, cookies)).some((p) => p.state === m[2] && p.segment === m[3]);
+        if (!ok) return isApi ? json({ error: 'payment_required' }, 402) : redirect(`${page.path}#guide`, [], 302);
+        return isApi ? json(buildPool(page)) : html(renderTestPage(page));
       }
 
       // ---- checkout ------------------------------------------------------------------------
@@ -180,17 +236,18 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         if (!allow(`checkout:${ip}`, 20, 10 * 60_000)) return html(renderMessagePage('Too many requests', 'Please wait a few minutes and try again.'), 429);
         const body = await readBody(req);
         const page = body && getPage(String(body.state || ''), String(body.segment || ''));
-        if (!page) return html(renderMessagePage('Test not found', 'We do not have a mock test at that address.'), 404);
-        const landing = `/${page.state.slug}/${page.segment.slug}/`;
+        if (!page) return html(renderMessagePage('Guide not found', 'We do not have a guide at that address.'), 404);
+        const landing = page.path;
         const owned = await ownedPurchases(store, cookies);
-        if (owned.some((p) => p.state === page.state.slug && p.segment === page.segment.slug)) return redirect(`/test/${page.state.slug}/${page.segment.slug}/`);
+        if (owned.some((p) => p.state === page.state.slug && p.segment === page.segment.slug)) return redirect(`/guide/${page.state.slug}/${page.segment.slug}/`);
         if (!stripeReady()) return html(renderMessagePage('Payments are not set up yet', 'The site owner still needs to connect a Stripe account. Nothing has been charged.', landing), 503);
         const reader = verify('r', cookies.dtr);
+        const tried = String(body.attempt || ''); const attempt = verify('t', cookies.dta)?.a?.includes(tried) ? tried : undefined;
         const s = await createCheckout({
-          name: page.testName, description: `One-time payment, ${priceLabel()}. Unlimited attempts.`,
-          state: page.state.slug, segment: page.segment.slug, email: reader?.e,
+          name: page.guideName, description: `Guide arranged around your results, with unlimited retakes. One payment of ${priceLabel()}.`,
+          state: page.state.slug, segment: page.segment.slug, attempt, email: reader?.e,
           successUrl: `${config.siteUrl}/api/checkout/complete?session_id={CHECKOUT_SESSION_ID}`,
-          cancelUrl: `${config.siteUrl}${landing}#test`,
+          cancelUrl: attempt ? `${config.siteUrl}/results/${attempt}/` : `${config.siteUrl}${landing}#guide`,
         });
         return redirect(s.url, [cookie('dtc', sign('c', { s: s.id }, 7200), 7200)]);
       }
@@ -200,12 +257,12 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         if (!stripeReady() || !/^cs_[A-Za-z0-9_]{6,200}$/.test(id)) return html(renderMessagePage('Checkout not found', 'That checkout link is not valid.'), 400);
         const s = await getCheckout(id);
         const row = await recordPurchase(store, s);
-        const landing = s.metadata?.state && s.metadata?.segment && getPage(s.metadata.state, s.metadata.segment) ? `/${s.metadata.state}/${s.metadata.segment}/` : '/';
+        const landing = getPage(s.metadata?.state || '', s.metadata?.segment || '')?.path || '/';
         if (!row || row.status !== 'paid') return html(renderMessagePage('Payment is still processing', 'Your bank has not confirmed the payment yet. Refresh this page in a minute. If you paid, use “Restore a purchase” with the same email.', landing), 202);
         // Only the browser that started this checkout gets access from the return link. Anyone else uses the emailed link.
         const c = verify('c', cookies.dtc);
         if (c?.s !== id) return redirect('/restore?paid=1');
-        return redirect(`/test/${row.state}/${row.segment}/`, [buyerCookie(cookies, [row.id]), cookie('dtc', '', 0)]);
+        return redirect(`/guide/${row.state}/${row.segment}/?welcome=1`, [buyerCookie(cookies, [row.id]), cookie('dtc', '', 0)]);
       }
 
       if (path === '/api/stripe/webhook' && method === 'POST') {
@@ -241,7 +298,7 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
           if (!ids.length) return;
           await store.set(`restore/${h}`, { at: Date.now() });
           const token = sign('m', { h, n: crypto.randomUUID() }, 1800);
-          await sendEmail({ to: normalizeEmail(body.email), subject: `Open your mock tests`, text: `Open your purchased tests on this device (link works for 30 minutes):\n${config.siteUrl}/api/restore/claim?token=${token}\n\nIf you did not ask for this, ignore it.\n` });
+          await sendEmail({ to: normalizeEmail(body.email), subject: 'Open your guides', text: `Open your purchased guides on this device (link works for 30 minutes):\n${config.siteUrl}/api/restore/claim?token=${token}\n\nIf you did not ask for this, ignore it.\n` });
         })().catch((e) => log.error('restore failed', e.message)));
         return redirect('/restore?sent=1');
       }
@@ -262,8 +319,8 @@ export function createApp({ store, waitUntil = () => {}, log = console }) {
         const keys = await store.list(m[1] === 'leads' ? 'lead/' : 'purchase/');
         const rows = [];
         for (let i = 0; i < keys.length; i += 50) rows.push(...(await Promise.all(keys.slice(i, i + 50).map((k) => store.get(k)))).filter(Boolean));
-        const cols = m[1] === 'leads' ? ['email', 'marketing', 'firstSeen', 'lastSeen', 'guides'] : ['id', 'email', 'state', 'segment', 'status', 'amount', 'currency', 'createdAt'];
-        const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(Array.isArray(r[c]) ? r[c].join(' ') : r[c])).join(','))].join('\r\n');
+        const cols = m[1] === 'leads' ? ['email', 'marketing', 'firstSeen', 'lastSeen', 'tests'] : ['id', 'email', 'state', 'segment', 'status', 'amount', 'currency', 'createdAt'];
+        const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(Array.isArray(r[c]) ? r[c].map((t) => `${t.test}:${t.score}/${t.total}`).join(' ') : r[c])).join(','))].join('\r\n');
         return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${m[1]}.csv"`, ...PRIVATE, ...SECURITY } });
       }
 

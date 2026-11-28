@@ -8,4 +8,4 @@ export default async (req, context) => {
   return app(req, { ip: context.ip });
 };
 
-export const config = { path: ['/guide/*', '/test/*', '/api/*', '/account', '/account/', '/restore', '/restore/'] };
+export const config = { path: ['/practice/*', '/results/*', '/guide/*', '/test/*', '/api/*', '/account', '/account/', '/restore', '/restore/'] };

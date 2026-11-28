@@ -39,7 +39,7 @@
     if (picked.length < n) { const have = new Set(picked.map((q) => q.id)); picked.push(...draw(pool.questions.filter((q) => !have.has(q.id)), n - picked.length)); }
     return shuffle(picked);
   }
-  const prep = (q) => { const order = shuffle(q.options.map((_, i) => i)); return { q, options: order.map((i) => q.options[i]), right: order.indexOf(q.answer), pick: null, flag: false }; };
+  const prep = (q) => { const order = shuffle(q.options.map((_, i) => i)); return { q, order, options: order.map((i) => q.options[i]), right: order.indexOf(q.answer), pick: null, flag: false }; };
   function remember(item) {
     if (item.pick == null) return;
     const s = mem.stats[item.q.id] || { n: 0, c: 0 };
@@ -66,7 +66,7 @@
         mode('Fix mistakes', missed.length ? `${missed.length} questions you got wrong last time.` : 'Nothing to fix yet.', 'Review mistakes', () => start('missed'), !missed.length)),
       el('p', { class: 'muted' }, `Seen ${seen} of ${pool.questions.length}.`),
       last.length ? el('div', { class: 'panel' }, el('h2', {}, 'Recent exams'), el('ul', {}, last.map((r) => el('li', {}, `${new Date(r.at).toLocaleDateString()}: ${r.score} of ${r.total}, ${r.pass ? 'pass' : 'not yet'}`)))) : null,
-      el('p', {}, el('a', { href: landing }, 'Back to the guide page'), ' · ', el('button', { class: 'linkish btn ghost', type: 'button', onclick: () => { if (confirm('Clear your progress on this test?')) { mem = { stats: {}, history: [] }; save(mem); home(); } } }, 'Clear my progress')));
+      el('p', {}, el('a', { href: `/guide/${state}/${segment}/` }, 'Open my guide'), ' · ', el('button', { class: 'linkish btn ghost', type: 'button', onclick: () => { if (confirm('Clear your progress on this test?')) { mem = { stats: {}, history: [] }; save(mem); home(); } } }, 'Clear my progress')));
   }
 
   function start(mode) {
@@ -112,12 +112,21 @@
     stop();
     const exam = run.mode === 'exam'; const total = run.items.length; const score = run.items.filter((x) => x.pick === x.right).length;
     const need = Math.min(total, Math.ceil(pool.exam.pass * total / pool.exam.questions)); const pass = score >= need;
+    // Full exams go back to the server so the guide can rearrange itself. Drills stay in the browser.
+    const note = el('p', { class: 'answer', role: 'status' }, exam ? 'Updating your guide…' : 'Drills do not change your guide. Take an exam to update it.');
+    if (exam) {
+      const answers = {}; run.items.forEach((x) => { answers[x.q.id] = x.pick == null ? null : x.order[x.pick]; });
+      fetch('/api/attempt', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'full', state, segment, answers }) })
+        .then((r) => { if (!r.ok) throw new Error(r.status); note.replaceChildren('Your guide has been rearranged around this result. ', el('a', { href: `/guide/${state}/${segment}/` }, 'Open it')); })
+        .catch(() => { note.textContent = 'We could not save this result to your guide. Your score below is still correct.'; });
+    }
     if (exam) { run.items.forEach(remember); mem.history.push({ at: Date.now(), score, total, pass }); mem.history = mem.history.slice(-50); save(mem); }
     const topics = {};
     run.items.forEach((x) => { const t = (topics[x.q.topic] ??= { n: 0, c: 0 }); t.n++; if (x.pick === x.right) t.c++; });
     const wrong = run.items.filter((x) => x.pick !== x.right);
     show(
       el('div', { class: `score ${exam ? (pass ? 'pass' : 'fail') : ''}` }, el('strong', {}, `${score} / ${total}`), el('h1', { tabindex: '-1', 'data-focus': true }, exam ? (pass ? 'You would have passed.' : `Not yet: you need ${need}.`) : 'Done.')),
+      note,
       el('h2', {}, 'By topic'),
       el('div', {}, Object.entries(topics).sort((a, b) => a[1].c / a[1].n - b[1].c / b[1].n).map(([t, v]) => { const i = el('i', { class: v.c / v.n < 0.8 ? 'low' : '' }); i.style.width = `${Math.round(100 * v.c / v.n)}%`; return el('div', { class: 'barrow' }, el('span', {}, TOPIC[t] || t), el('div', { class: 'track' }, i), el('span', { class: 'num' }, `${v.c}/${v.n}`)); })),
       wrong.length ? el('h2', {}, 'What you missed') : null,
@@ -132,7 +141,7 @@
   });
 
   fetch(`/api/test/${state}/${segment}`, { credentials: 'same-origin' }).then(async (r) => {
-    if (r.status === 402) { location.href = `${landing}#test`; return; }
+    if (r.status === 402) { location.href = `${landing}#guide`; return; }
     if (!r.ok) throw new Error(r.status);
     pool = await r.json(); byId = new Map(pool.questions.map((q) => [q.id, q])); for (const k of Object.keys(mem.stats)) if (!byId.has(k)) delete mem.stats[k];
     home();

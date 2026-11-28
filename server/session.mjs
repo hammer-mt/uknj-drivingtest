@@ -1,6 +1,7 @@
-// Signed, HttpOnly cookies. Three kinds, deliberately not interchangeable:
-//   dtr  reader   proves someone typed an email. Opens guides. Never opens tests.
-//   dtb  buyer    lists purchase ids proven by Stripe or by a magic link. Opens tests.
+// Signed, HttpOnly cookies. Deliberately not interchangeable:
+//   dta  attempts free tests this browser took. Shows their results, once there is also a reader cookie.
+//   dtr  reader   proves someone typed an email (unverified). Opens results, never a guide.
+//   dtb  buyer    lists purchase ids proven by Stripe or by a magic link. Opens guides and retakes.
 //   dtc  checkout ties the browser that started a checkout to the one that returns from it.
 import crypto from 'node:crypto';
 import { config } from '../site.config.mjs';

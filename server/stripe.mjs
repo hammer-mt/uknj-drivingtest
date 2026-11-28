@@ -29,13 +29,13 @@ async function call(method, path, body, idempotencyKey) {
   return json;
 }
 
-export function createCheckout({ name, description, state, segment, email, successUrl, cancelUrl }) {
+export function createCheckout({ name, description, state, segment, attempt, email, successUrl, cancelUrl }) {
   return call('POST', '/v1/checkout/sessions', {
     mode: 'payment',
     line_items: [config.stripePriceId
       ? { price: config.stripePriceId, quantity: 1 }
       : { quantity: 1, price_data: { currency: config.currency, unit_amount: config.priceCents, product_data: { name, description } } }],
-    metadata: { state, segment },
+    metadata: { state, segment, attempt },
     payment_intent_data: { metadata: { state, segment }, description: name },
     client_reference_id: `${state}/${segment}`,
     customer_email: email || undefined,
