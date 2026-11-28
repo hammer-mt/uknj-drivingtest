@@ -1,7 +1,7 @@
 # State overlay brief
 
 You are writing the part of each guide that exists nowhere else: what a specific kind of driver needs to know in one specific state.
-File: `content/overlays/<state>.json` (assembled from parts, see below). Schema: `schema/overlay.schema.json`.
+File: a part file you are given; parts are merged into `content/overlays/<state>.json`. Schema: `schema/overlay.schema.json`.
 
 Read `content/states/<state>.json` (the verified rules) and `lib/registry.mjs` (the segments). For each assigned segment write:
 
@@ -18,3 +18,11 @@ Hard rules:
 3. If the honest answer is "you do not have to take the written test", say so plainly. We would rather lose a sale.
 4. Questions: exactly one defensible answer; options shuffled at run time, so no letters, positions, "both", "all/none of the above"; spread the answer index; the correct option must usually not be the longest. `id` = `<segment-slug>-1`...; `topic` from `schema/taxonomy.mjs`; `traits` `[]`.
 5. American spelling, plain words, second person, no exclamation marks, no marketing. Never use the em dash.
+
+## Part file
+
+`{"state":"<slug>","segments":{"<slug>":{"verdict":"","intro":"","watch":[],"faqs":[],"questions":[]}},"traits":{"<trait>":{"watch":[],"questions":[]}}}`
+
+Check it with `node scripts/overlays.mjs check <state> <file>` from the repo and fix every problem. If a number is flagged and you are sure of it, it still has to come from the dossier: remove it.
+Write in several chunks and assemble with a script; do not stop early. Use 3 `watch`, 2 `faqs` and 3 questions per segment unless told otherwise (4 questions for `general`).
+Skip a segment only if its `applies(state)` in `lib/registry.mjs` is false for this state.
