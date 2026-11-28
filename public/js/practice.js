@@ -51,7 +51,7 @@
   }
   // The clock starts with the first answer, not with the page, so reading the overview first costs nothing.
   function startClock() {
-    if (!mins || saved.untimed || saved.end) return;
+    if (!mins || saved.untimed || saved.marked || saved.end) return;
     saved.end = Date.now() + mins * 60000; keep(); tick(); timer = setInterval(tick, 1000);
   }
   function restart() { try { sessionStorage.removeItem(KEY); } catch { /* storage blocked */ } form.reset(); location.reload(); }
@@ -62,7 +62,10 @@
     const row = el('div', 'cta-row'); row.append(btn('Mark it now', 'yellow', () => { sent = true; keep(); form.submit(); }), btn('Keep going without a clock', 'ghost', () => { untime(); box.remove(); go(i); }), btn('Start again', 'ghost', restart)); box.append(row); form.prepend(box); box.focus();
   }
   function untime() { saved.untimed = true; saved.end = null; time.textContent = ''; off?.remove(); clearInterval(timer); keep(); }
-  if (mins && !saved.untimed) {
+  if (saved.marked) {
+    const box = el('div', 'timeup'); box.setAttribute('role', 'status'); box.append(el('p', '', 'You have finished this test.'));
+    const row = el('div', 'cta-row'); row.append(btn('See my results', 'yellow', () => { location.href = '/results/pending/'; }), btn('Start again', 'ghost', restart)); box.append(row); form.prepend(box);
+  } else if (mins && !saved.untimed) {
     off = btn('Turn off the clock', 'ghost', untime); bar.append(off);
     if (saved.end) { tick(); timer = setInterval(tick, 1000); } else show(mins * 60);
   }
