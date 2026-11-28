@@ -1,6 +1,6 @@
 # Segment guide brief
 
-Each file powers up to 51 pages and a paid mock test. File: `content/segments/<slug>.json`; schema: `schema/segment.schema.json`.
+Each file powers up to 51 pages and a free practice test whose missed questions drive a paid, personalized guide. File: `content/segments/<slug>.json`; schema: `schema/segment.schema.json`.
 Validate with `node scripts/validate.mjs segment <slug>`. The registry entry (slug, family, what exam it uses, which state sections are shown next to your text)
 is in `lib/registry.mjs`; write to fit it.
 
@@ -23,3 +23,11 @@ Tokens insert mid-sentence, lower-case common nouns ("learner permit", "road tes
 - `topicWeights`: map topic (see `schema/taxonomy.mjs`) to weight 0-5 for drawing state-law questions; 1 is neutral. Omit topics that are neutral.
 - `faqs`: 5-7 that people actually search. `sources`: at least 3, official where possible (IIHS, NHTSA, FMCSA, USCIS/SSA, MSF, AAMVA, CDC, etc).
 - Plain words, short sentences, American spelling, respectful. No fear-mongering, no legal advice beyond the rule ("talk to an immigration lawyer before applying" is fine where it matters).
+
+## How the pieces are used
+
+A visitor takes a free practice test, gives an email to see results, and may buy the guide. The guide is rearranged around what they missed:
+`mistakes[].topic` and `questions[].topic` (from `schema/taxonomy.mjs`) are what connect a missed question to the habit behind it. So use precise topics, cover at least
+8 different topics across the mistakes, and make sure each topic you use in `questions` has at least one matching mistake. Vehicle segments use their own topics
+(motorcycle, moped, cdl-*, rv-heavy, for-hire) and may use fewer.
+Never use the em dash. Second person, plain words.

@@ -1,6 +1,6 @@
 # Country profile brief
 
-Each file powers 51 pages ("British driver getting a Texas license", and so on), a side-by-side table against each state, and a paid mock test.
+Each file powers 51 pages ("British driver getting a Texas license", and so on), a side-by-side table against each state, and a free practice test whose missed questions drive a paid, personalized guide.
 File: `content/countries/<slug>.json`; schema: `schema/country.schema.json`. Validate with `node scripts/validate.mjs country <slug>`.
 
 **The one hard rule: everything here must be true in every US state.** State numbers are added automatically from verified state dossiers.
