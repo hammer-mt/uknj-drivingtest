@@ -57,7 +57,7 @@ img { max-width: 100%; height: auto; }
 @media (max-width: 900px) { .side { position: static; } }
 section { margin: 0 0 44px; } .prose { max-width: 70ch; }
 
-.answer { border-left: 6px solid var(--green); background: var(--panel); padding: 18px 22px 8px; border-radius: 0 var(--r) var(--r) 0; } .answer p { font-size: 1.1rem; }
+.answer { border-left: 6px solid var(--green); background: var(--panel); padding: 18px 22px 8px; border-radius: 0 var(--r) var(--r) 0; margin: 0 0 16px; } .answer p { font-size: 1.1rem; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; } .panel > :last-child { margin-bottom: 0; }
 table { border-collapse: collapse; width: 100%; } th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); } th { font-weight: 700; }
 .scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); } .scroll tr:last-child > * { border-bottom: 0; }
