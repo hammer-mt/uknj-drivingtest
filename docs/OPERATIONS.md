@@ -20,6 +20,7 @@
 | `GUIDE_PRICE_CENTS`, `GUIDE_CURRENCY` | no | Default 1499, usd. |
 | `BRAND_NAME`, `OPERATOR_NAME`, `SUPPORT_EMAIL` | advised | Shown on the site and in the legal pages. (Netlify reserves `SITE_NAME`.) |
 | `LEADS_WEBHOOK_URL` | no | Receives email addresses of people who asked for study tips and confirmed. |
+| `PUBLISH_STATES` | no | Comma-separated state slugs to launch in stages, for example `new-jersey,texas`. Set it for the build and at run time. Empty publishes all. |
 | `TRUST_PROXY` | Docker behind a proxy | `xff` behind a reverse proxy you control. Fly is detected. |
 
 `/api/health` lists what is missing.
@@ -44,7 +45,18 @@ The repository is public, so `content/` is git-ignored and only `content.vault` 
 A state is published only once `verification.secondPass` is set. `PREVIEW_UNCHECKED=true npm run dev` shows the rest.
 Rules change. Re-run the second pass on a state (docs/authoring/state-questions.md) at least twice a year, and set `secondPass` to the new date.
 
+## Checks
+
+    npm test                          # the app, against simulated Stripe and email
+    npm run validate                  # content
+    npm run build && npm run check    # every page, title and internal link
+    node scripts/similarity.mjs new-jersey texas   # how much sibling pages repeat each other
+
 ## Before launch
+
+- Launch in stages (`PUBLISH_STATES`). About 11,500 new pages appearing at once can look like scaled content to Google.
+- Spot-check the states whose official sites could not be read in full: Illinois, West Virginia, Alabama, Arkansas, Maine, Kentucky, Indiana, Colorado. Each dossier lists its open points in `unverified`.
+- Laws with known effective dates ahead: North Carolina (2026-12-01), California, Indiana and Arkansas (2027-01-01). Each is in the dossier's `changes`.
 
 - Have a lawyer read `/privacy/` and `/terms/`. They describe what the code does; they are not legal advice. UK and EU readers are covered by GDPR.
 - Buy a guide with a live card, refund it, and check that access ends.

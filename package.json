@@ -10,6 +10,7 @@
     "start": "node server/node.mjs",
     "dev": "node scripts/build.mjs && node server/node.mjs",
     "validate": "node scripts/validate.mjs all",
+    "check": "node scripts/check-dist.mjs",
     "test": "node --test \"test/**/*.test.mjs\""
   },
   "devDependencies": {
